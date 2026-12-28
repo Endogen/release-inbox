@@ -1,6 +1,5 @@
 import { useState } from "react"
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "react-native"
-import { SafeAreaView } from "react-native-safe-area-context"
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import {
   ArrowLeft,
@@ -19,6 +18,7 @@ import type { Api, ReleaseAsset, ReleaseDetail, ReleaseListItem, Scope } from ".
 import { Actions, useAction } from "./Actions"
 import { Notes } from "./Notes"
 import {
+  Screen,
   Avatar,
   Button,
   Chip,
@@ -49,85 +49,82 @@ export function Detail({ api, entry, scope, close }: Props) {
   const [sheet, setSheet] = useState<"actions" | "versions">()
   const [tab, setTab] = useState<Tab>("Notes")
   return (
-    <Modal animationType="slide" onRequestClose={back}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: c.card }}>
-        <View style={styles.page}>
-          <View style={styles.bar}>
-            <IconButton icon={ArrowLeft} label="Back to list" onPress={back} />
-            <Avatar repo={repo} size={30} />
-            <Text
-              style={{ flex: 1, fontSize: 16, fontWeight: "600", color: c.ink }}
-              numberOfLines={1}
-            >
-              {repo.full_name}
-            </Text>
-            {release && (
-              <IconButton
-                icon={Ellipsis}
-                label="Release actions"
-                onPress={() => setSheet("actions")}
-              />
-            )}
-          </View>
-          {detail.isPending && <ActivityIndicator style={styles.centered} color={c.accent} />}
-          {detail.error && (
-            <View style={{ padding: 18 }}>
-              <Failure error={detail.error} retry={() => detail.refetch()} />
-            </View>
-          )}
+    <Screen close={back} background={c.card}>
+      <View style={styles.page}>
+        <View style={styles.bar}>
+          <IconButton icon={ArrowLeft} label="Back to list" onPress={back} />
+          <Avatar repo={repo} size={30} />
+          <Text
+            style={{ flex: 1, fontSize: 16, fontWeight: "600", color: c.ink }}
+            numberOfLines={1}
+          >
+            {repo.full_name}
+          </Text>
           {release && (
-            <>
-              <ScrollView
-                key={id + tab}
-                contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 12, gap: 16 }}
-              >
-                <Header release={release} versions={() => setSheet("versions")} />
-                <Tabs
-                  tab={tab}
-                  setTab={setTab}
-                  combined={scope.view === "inbox" && entry.older_count > 0}
-                />
-                <Content api={api} release={release} tab={tab} search={scope.search} />
-              </ScrollView>
-              <Footer
-                release={release}
-                older={older}
-                busy={action.isPending}
-                toggle={() =>
-                  action.mutate(
-                    () => (release.read_at ? api.markUnread(id) : api.read(id, group)),
-                    { onSuccess: close }
-                  )
-                }
-              />
-              {sheet === "actions" && (
-                <Actions
-                  api={api}
-                  release={release}
-                  scope={group}
-                  older={older}
-                  close={() => setSheet(undefined)}
-                  onMove={close}
-                />
-              )}
-            </>
-          )}
-          {sheet === "versions" && (
-            <Versions
-              api={api}
-              repo={repo.id}
-              id={id}
-              close={() => setSheet(undefined)}
-              select={(next) => {
-                setSheet(undefined)
-                setTab("Notes")
-                setId(next)
-              }}
+            <IconButton
+              icon={Ellipsis}
+              label="Release actions"
+              onPress={() => setSheet("actions")}
             />
           )}
         </View>
-      </SafeAreaView>
-    </Modal>
+        {detail.isPending && <ActivityIndicator style={styles.centered} color={c.accent} />}
+        {detail.error && (
+          <View style={{ padding: 18 }}>
+            <Failure error={detail.error} retry={() => detail.refetch()} />
+          </View>
+        )}
+        {release && (
+          <>
+            <ScrollView
+              key={id + tab}
+              contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 12, gap: 16 }}
+            >
+              <Header release={release} versions={() => setSheet("versions")} />
+              <Tabs
+                tab={tab}
+                setTab={setTab}
+                combined={scope.view === "inbox" && entry.older_count > 0}
+              />
+              <Content api={api} release={release} tab={tab} search={scope.search} />
+            </ScrollView>
+            <Footer
+              release={release}
+              older={older}
+              busy={action.isPending}
+              toggle={() =>
+                action.mutate(() => (release.read_at ? api.markUnread(id) : api.read(id, group)), {
+                  onSuccess: close,
+                })
+              }
+            />
+            {sheet === "actions" && (
+              <Actions
+                api={api}
+                release={release}
+                scope={group}
+                older={older}
+                close={() => setSheet(undefined)}
+                onMove={close}
+              />
+            )}
+          </>
+        )}
+        {sheet === "versions" && (
+          <Versions
+            api={api}
+            repo={repo.id}
+            id={id}
+            close={() => setSheet(undefined)}
+            select={(next) => {
+              setSheet(undefined)
+              setTab("Notes")
+              setId(next)
+            }}
+          />
+        )}
+      </View>
+    </Screen>
   )
 }
 

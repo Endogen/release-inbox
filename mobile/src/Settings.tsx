@@ -1,9 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Modal, ScrollView, Text, View } from "react-native"
-import { SafeAreaView } from "react-native-safe-area-context"
+import { ScrollView, Text, View } from "react-native"
 import { Bell, BellOff, CheckCheck, EyeOff, LogOut, TriangleAlert, X } from "lucide-react-native"
 import type { Api, Preferences } from "./client"
-import { Failure, Group, IconButton, Option, styles, useColors } from "./ui"
+import { Screen, Failure, Group, IconButton, Option, styles, useColors } from "./ui"
 
 export function Settings({
   api,
@@ -29,36 +28,34 @@ export function Settings({
   const logout = useMutation({ mutationFn: api.logout, onSuccess: exit })
   const error = prefs.error || save.error || logout.error
   return (
-    <Modal animationType="slide" onRequestClose={close}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-        <View style={styles.page}>
-          <View style={[styles.bar, { paddingLeft: 20 }]}>
-            <Text style={[styles.heading, { color: c.ink, flex: 1 }]}>Settings</Text>
-            <IconButton label="Close settings" icon={X} onPress={close} />
-          </View>
-          <ScrollView contentContainerStyle={{ padding: 18, gap: 16 }}>
-            {error && <Failure error={error} />}
-            {prefs.data && (
-              <PreferencesForm value={prefs.data} update={save.mutate} busy={save.isPending} />
-            )}
-            <Text style={[styles.label, { color: c.muted }]}>Account</Text>
-            <Group>
-              <View style={{ padding: 16, gap: 4 }}>
-                <Text style={[styles.title, { color: c.ink }]}>{username}</Text>
-                <Text style={{ color: c.muted }}>{api.origin}</Text>
-              </View>
-              <Option
-                icon={LogOut}
-                title="Sign out"
-                danger
-                disabled={logout.isPending}
-                onPress={() => logout.mutate()}
-              />
-            </Group>
-          </ScrollView>
+    <Screen close={close} background={c.bg}>
+      <View style={styles.page}>
+        <View style={[styles.bar, { paddingLeft: 20 }]}>
+          <Text style={[styles.heading, { color: c.ink, flex: 1 }]}>Settings</Text>
+          <IconButton label="Close settings" icon={X} onPress={close} />
         </View>
-      </SafeAreaView>
-    </Modal>
+        <ScrollView contentContainerStyle={{ padding: 18, gap: 16 }}>
+          {error && <Failure error={error} />}
+          {prefs.data && (
+            <PreferencesForm value={prefs.data} update={save.mutate} busy={save.isPending} />
+          )}
+          <Text style={[styles.label, { color: c.muted }]}>Account</Text>
+          <Group>
+            <View style={{ padding: 16, gap: 4 }}>
+              <Text style={[styles.title, { color: c.ink }]}>{username}</Text>
+              <Text style={{ color: c.muted }}>{api.origin}</Text>
+            </View>
+            <Option
+              icon={LogOut}
+              title="Sign out"
+              danger
+              disabled={logout.isPending}
+              onPress={() => logout.mutate()}
+            />
+          </Group>
+        </ScrollView>
+      </View>
+    </Screen>
   )
 }
 

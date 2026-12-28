@@ -15,7 +15,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from "react-native"
-import { SafeAreaView } from "react-native-safe-area-context"
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context"
 import { AlertCircle, ChevronRight, X, type LucideIcon } from "lucide-react-native"
 import { webLink, type Repository } from "./client"
 
@@ -258,6 +258,25 @@ export function Option({
   )
 }
 
+// Native modals have a separate view hierarchy and need their own inset measurements.
+export function Screen({
+  close,
+  background,
+  children,
+}: {
+  close: () => void
+  background: string
+  children: ReactNode
+}) {
+  return (
+    <Modal animationType="slide" onRequestClose={close}>
+      <SafeAreaProvider style={{ backgroundColor: background }}>
+        <SafeAreaView style={{ flex: 1 }}>{children}</SafeAreaView>
+      </SafeAreaProvider>
+    </Modal>
+  )
+}
+
 export function Sheet({
   title,
   close,
@@ -270,41 +289,43 @@ export function Sheet({
   const c = useColors()
   return (
     <Modal transparent animationType="fade" onRequestClose={close}>
-      <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "#07091c66" }}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Dismiss" />
-        <SafeAreaView
-          edges={["bottom"]}
-          style={{
-            width: "100%",
-            maxWidth: 680,
-            alignSelf: "center",
-            backgroundColor: c.card,
-            borderTopLeftRadius: 24,
-            borderTopRightRadius: 24,
-            maxHeight: "88%",
-            paddingBottom: 8,
-          }}
-        >
-          <View
-            style={[
-              styles.bar,
-              {
-                paddingLeft: 18,
-                borderBottomWidth: StyleSheet.hairlineWidth,
-                borderColor: c.border,
-              },
-            ]}
+      <SafeAreaProvider>
+        <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "#07091c66" }}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Dismiss" />
+          <SafeAreaView
+            edges={["bottom"]}
+            style={{
+              width: "100%",
+              maxWidth: 680,
+              alignSelf: "center",
+              backgroundColor: c.card,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              maxHeight: "88%",
+              paddingBottom: 8,
+            }}
           >
-            <Text numberOfLines={1} style={[styles.title, { flex: 1, color: c.ink }]}>
-              {title}
-            </Text>
-            <IconButton icon={X} label="Close" onPress={close} />
-          </View>
-          <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-            {children}
-          </ScrollView>
-        </SafeAreaView>
-      </View>
+            <View
+              style={[
+                styles.bar,
+                {
+                  paddingLeft: 18,
+                  borderBottomWidth: StyleSheet.hairlineWidth,
+                  borderColor: c.border,
+                },
+              ]}
+            >
+              <Text numberOfLines={1} style={[styles.title, { flex: 1, color: c.ink }]}>
+                {title}
+              </Text>
+              <IconButton icon={X} label="Close" onPress={close} />
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+              {children}
+            </ScrollView>
+          </SafeAreaView>
+        </View>
+      </SafeAreaProvider>
     </Modal>
   )
 }
