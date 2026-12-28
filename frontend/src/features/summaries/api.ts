@@ -3,9 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { api, isNotFound } from "@/lib/api/client"
 import type { Summary, SummaryConfig } from "@/lib/api/types"
 
-/** The most releases one summary covers (``MAX_SUMMARIZED_RELEASES`` on the server). */
-export const MAX_SUMMARIZED_RELEASES = 20
-
 const summaryKeys = {
   config: ["summaries", "config"] as const,
   summary: (releaseIds: readonly number[]) => ["summaries", releaseIds.join(",")] as const,

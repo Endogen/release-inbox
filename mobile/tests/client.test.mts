@@ -208,3 +208,18 @@ test("the snooze expires at its exact deadline", async (t) => {
   t.mock.method(Date, "now", () => Date.parse(until))
   assert.equal(isSnoozed(until), false)
 })
+
+test("combined summaries send only the newest 20 releases without truncating the notes", async (t) => {
+  const { summaryReleaseIds } = await import("../../frontend/src/features/summaries/selection.ts")
+  const rows = Array.from({ length: 23 }, (_, index) => ({ id: 42 - index }))
+  const fetch = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ content: "Summary" })
+  )
+  const api = connect(host, () => assert.fail())
+  await api.summarize(summaryReleaseIds(rows))
+  assert.deepEqual(JSON.parse(fetch.mock.calls[0].arguments[1].body), {
+    release_ids: rows.slice(0, 20).map((row) => row.id),
+  })
+  assert.equal(rows.length, 23)
+  assert.deepEqual(summaryReleaseIds([{ id: 4 }, { id: 9 }]), [4, 9])
+})

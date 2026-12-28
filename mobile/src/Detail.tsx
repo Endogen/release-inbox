@@ -12,6 +12,7 @@ import {
   Sparkles,
   Tag,
 } from "lucide-react-native"
+import { summaryReleaseIds } from "../../frontend/src/features/summaries/selection"
 import { formatFileSize } from "../../frontend/src/lib/file-size"
 import { isSnoozed } from "./client"
 import type { Api, ReleaseAsset, ReleaseDetail, ReleaseListItem, Scope } from "./client"
@@ -266,13 +267,15 @@ function ReleaseNotes({
   base: string
 }) {
   const c = useColors()
+  const ids = summaryReleaseIds(rows)
   return (
     <>
       {rows.length > 0 && (
         <SummaryButton
-          key={rows.map((row) => row.id).join()}
+          key={ids.join()}
           api={api}
-          ids={rows.map((row) => row.id)}
+          ids={ids}
+          limited={ids.length < rows.length}
           base={base}
         />
       )}
@@ -288,7 +291,17 @@ function ReleaseNotes({
   )
 }
 
-function SummaryButton({ api, ids, base }: { api: Api; ids: number[]; base: string }) {
+function SummaryButton({
+  api,
+  ids,
+  base,
+  limited,
+}: {
+  api: Api
+  ids: number[]
+  base: string
+  limited: boolean
+}) {
   const config = useQuery({
     queryKey: ["summaries"],
     queryFn: api.summaryConfig,
@@ -299,7 +312,13 @@ function SummaryButton({ api, ids, base }: { api: Api; ids: number[]; base: stri
   return (
     <>
       <Button
-        title={summary.data ? "Close summary" : "Summarize with Claude"}
+        title={
+          summary.data
+            ? "Close summary"
+            : limited
+              ? `Summarize newest ${ids.length} with Claude`
+              : "Summarize with Claude"
+        }
         secondary
         icon={Sparkles}
         busy={summary.isPending}

@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { MAX_SUMMARIZED_RELEASES } from "@/features/summaries/api"
+import { summaryReleaseIds } from "@/features/summaries/selection"
 import { SummaryPanel } from "@/features/summaries/summary-panel"
 import { isNotFound } from "@/lib/api/client"
 import type { Release, ReleaseDetail } from "@/lib/api/types"
@@ -147,7 +147,7 @@ function WhatsNew({ release, search }: { release: Release; search: string }) {
   if (unread.isError) return <LoadError onRetry={() => void unread.refetch()} />
 
   const baseUrls = repositoryBaseUrls(release.repository)
-  const summarized = unread.data.slice(0, MAX_SUMMARIZED_RELEASES).map((item) => item.id)
+  const summarized = summaryReleaseIds(unread.data)
   return (
     <ContentViewport>
       <div className="flex flex-col gap-8">
