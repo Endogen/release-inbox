@@ -18,6 +18,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context"
 import { AlertCircle, ChevronRight, X, type LucideIcon } from "lucide-react-native"
 import { useDarkMode } from "./DisplayProvider"
 import { webLink, type Repository } from "./client"
+import { SlideUp } from "./motion"
 
 const light = {
   bg: "#fafafd",
@@ -292,38 +293,37 @@ export function Sheet({
       <SafeAreaProvider>
         <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "#07091c66" }}>
           <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Dismiss" />
-          <SafeAreaView
-            edges={["bottom"]}
-            style={{
-              width: "100%",
-              maxWidth: 680,
-              alignSelf: "center",
-              backgroundColor: c.card,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
-              maxHeight: "88%",
-              paddingBottom: 8,
-            }}
-          >
-            <View
-              style={[
-                styles.bar,
-                {
-                  paddingLeft: 18,
-                  borderBottomWidth: StyleSheet.hairlineWidth,
-                  borderColor: c.border,
-                },
-              ]}
+          <SlideUp style={{ width: "100%", maxWidth: 680, alignSelf: "center", maxHeight: "88%" }}>
+            <SafeAreaView
+              edges={["bottom"]}
+              style={{
+                flexShrink: 1,
+                backgroundColor: c.card,
+                borderTopLeftRadius: 24,
+                borderTopRightRadius: 24,
+                paddingBottom: 8,
+              }}
             >
-              <Text numberOfLines={1} style={[styles.title, { flex: 1, color: c.ink }]}>
-                {title}
-              </Text>
-              <IconButton icon={X} label="Close" onPress={close} />
-            </View>
-            <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-              {children}
-            </ScrollView>
-          </SafeAreaView>
+              <View
+                style={[
+                  styles.bar,
+                  {
+                    paddingLeft: 18,
+                    borderBottomWidth: StyleSheet.hairlineWidth,
+                    borderColor: c.border,
+                  },
+                ]}
+              >
+                <Text numberOfLines={1} style={[styles.title, { flex: 1, color: c.ink }]}>
+                  {title}
+                </Text>
+                <IconButton icon={X} label="Close" onPress={close} />
+              </View>
+              <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+                {children}
+              </ScrollView>
+            </SafeAreaView>
+          </SlideUp>
         </View>
       </SafeAreaProvider>
     </Modal>

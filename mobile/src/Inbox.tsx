@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type RefObject } from "react"
 import {
   ActivityIndicator,
   Alert,
-  FlatList,
+  Animated,
+  type FlatList,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -32,6 +33,7 @@ import { Settings } from "./Settings"
 import { formatAge } from "../../frontend/src/lib/time"
 import { useDisplay } from "./DisplayProvider"
 import { SwipeRow } from "./SwipeRow"
+import { FadeIn, ScrollEdges, useScrollEdges } from "./motion"
 
 function Row({
   item,
@@ -142,6 +144,7 @@ function Entries({
   const [opened, setOpened] = useState<ReleaseListItem>()
   const [menu, setMenu] = useState<ReleaseListItem>()
   const { query, refreshing, refresh, loadMore, retry } = useEntries(api, scope)
+  const { edges, listProps } = useScrollEdges()
   const items = mergePages(query.data?.pages ?? [])
   const failure = query.error ? (
     <View style={{ paddingHorizontal: 18 }}>
@@ -150,38 +153,43 @@ function Entries({
   ) : null
   return (
     <>
-      <FlatList
-        ref={list}
-        data={items}
-        keyExtractor={(row) => String(row.repository.id)}
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ flexGrow: 1, backgroundColor: c.card }}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} tintColor={c.accent} onRefresh={refresh} />
-        }
-        renderItem={({ item }) => (
-          <SwipeRow api={api} scope={scope} item={item}>
-            <Row
-              view={scope.view}
-              item={item}
-              open={() => setOpened(item)}
-              more={() => setMenu(item)}
-            />
-          </SwipeRow>
-        )}
-        onEndReachedThreshold={0.4}
-        onEndReached={loadMore}
-        ListHeaderComponent={query.isFetchNextPageError ? null : failure}
-        ListEmptyComponent={<Empty scope={scope} status={query.status} />}
-        ListFooterComponent={
-          query.isFetchingNextPage ? (
-            <ActivityIndicator color={c.accent} style={{ padding: 20 }} />
-          ) : query.isFetchNextPageError ? (
-            failure
-          ) : null
-        }
-      />
+      <FadeIn key={query.data ? "ready" : "waiting"} style={{ flex: 1 }}>
+        <ScrollEdges edges={edges} color={c.card}>
+          <Animated.FlatList
+            {...listProps}
+            ref={list}
+            data={items}
+            keyExtractor={(row) => String(row.repository.id)}
+            keyboardDismissMode="on-drag"
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ flexGrow: 1, backgroundColor: c.card }}
+            refreshControl={
+              <RefreshControl refreshing={refreshing} tintColor={c.accent} onRefresh={refresh} />
+            }
+            renderItem={({ item }) => (
+              <SwipeRow api={api} scope={scope} item={item}>
+                <Row
+                  view={scope.view}
+                  item={item}
+                  open={() => setOpened(item)}
+                  more={() => setMenu(item)}
+                />
+              </SwipeRow>
+            )}
+            onEndReachedThreshold={0.4}
+            onEndReached={loadMore}
+            ListHeaderComponent={query.isFetchNextPageError ? null : failure}
+            ListEmptyComponent={<Empty scope={scope} status={query.status} />}
+            ListFooterComponent={
+              query.isFetchingNextPage ? (
+                <ActivityIndicator color={c.accent} style={{ padding: 20 }} />
+              ) : query.isFetchNextPageError ? (
+                failure
+              ) : null
+            }
+          />
+        </ScrollEdges>
+      </FadeIn>
       {opened && (
         <Detail api={api} entry={opened} scope={scope} close={() => setOpened(undefined)} />
       )}

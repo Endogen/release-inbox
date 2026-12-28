@@ -19,6 +19,7 @@ import type { Api, ReleaseAsset, ReleaseDetail, ReleaseListItem, Scope } from ".
 import { Actions, useAction } from "./Actions"
 import { useDisplay } from "./DisplayProvider"
 import { openingTab } from "./display"
+import { FadeIn } from "./motion"
 import { Notes } from "./Notes"
 import {
   Screen,
@@ -244,16 +245,21 @@ function Content({
     ) : (
       <Failure error={active.error} retry={() => active.refetch()} />
     )
-  if (tab === "Files") return <Files files={files.data} />
-  if (readme.data && tab === "README")
-    return (
-      <Notes
-        body={readme.data.content}
-        base={readme.data.html_url.slice(0, readme.data.html_url.lastIndexOf("/") + 1)}
-      />
-    )
   const rows = tab === "Notes" ? [release] : (changes.data ?? [])
-  return <ReleaseNotes rows={rows} combined={tab === "What’s new"} api={api} base={base} />
+  return (
+    <FadeIn style={{ gap: 16 }}>
+      {tab === "Files" ? (
+        <Files files={files.data} />
+      ) : tab === "README" && readme.data ? (
+        <Notes
+          body={readme.data.content}
+          base={readme.data.html_url.slice(0, readme.data.html_url.lastIndexOf("/") + 1)}
+        />
+      ) : (
+        <ReleaseNotes rows={rows} combined={tab === "What’s new"} api={api} base={base} />
+      )}
+    </FadeIn>
+  )
 }
 function ReleaseNotes({
   rows,
