@@ -13,6 +13,7 @@ import {
 } from "react-native"
 
 const FADE_HEIGHT = 28
+const BLEND_HEIGHT = 20
 
 // The setting is only available asynchronously. Later components start with the known value.
 let lastReduced = false
@@ -103,14 +104,19 @@ export function useScrollEdges() {
   return { edges, listProps }
 }
 
-/** Softens the top and bottom of a list while there is more to scroll to on that side. */
+/**
+ * Softens the top and bottom of a list while there is more to scroll to on that side, and
+ * always blends the list's ``color`` into the ``surrounding`` one.
+ */
 export function ScrollEdges({
   edges,
   color,
+  surrounding,
   children,
 }: {
   edges: Edges
   color: string
+  surrounding: string
   children: ReactNode
 }) {
   const [{ above, below }] = useState(() => {
@@ -126,6 +132,9 @@ export function ScrollEdges({
         {children}
         <Fade style={{ top: 0, opacity: above }} direction="to bottom" color={color} />
         <Fade style={{ bottom: 0, opacity: below }} direction="to top" color={color} />
+        {/* Rounding can leave a pixel of the list uncovered, so these reach past it. */}
+        <Blend style={{ top: -1 }} direction="to bottom" color={surrounding} />
+        <Blend style={{ bottom: -1 }} direction="to top" color={surrounding} />
       </View>
     </EdgeContext>
   )
@@ -154,6 +163,32 @@ function Fade({
       style={[
         styles.fade,
         { experimental_backgroundImage: `linear-gradient(${direction}, ${color}, ${color}00)` },
+        style,
+      ]}
+    />
+  )
+}
+
+function Blend({
+  direction,
+  color,
+  style,
+}: {
+  direction: string
+  color: string
+  style: ViewStyle
+}) {
+  // Eased at both ends, as a linear gradient shows a faint line where it starts and stops.
+  const stops = ["ff", "d7", "80", "29", "00"].map((alpha) => color + alpha).join(", ")
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.fade,
+        {
+          height: BLEND_HEIGHT,
+          experimental_backgroundImage: `linear-gradient(${direction}, ${stops})`,
+        },
         style,
       ]}
     />

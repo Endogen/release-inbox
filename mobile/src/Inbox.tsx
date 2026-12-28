@@ -151,6 +151,7 @@ function Entries({
   const [opened, setOpened] = useState<ReleaseListItem>()
   const [menu, setMenu] = useState<ReleaseListItem>()
   const { query, refreshing, refresh, loadMore, retry } = useEntries(api, scope)
+  const { settings } = useDisplay()
   const { edges, listProps } = useScrollEdges()
   const pending = usePendingRepositories(scope.view)
   const items = mergePages(query.data?.pages ?? []).filter(
@@ -164,7 +165,7 @@ function Entries({
   return (
     <>
       <FadeIn key={query.data ? "ready" : "waiting"} style={{ flex: 1 }}>
-        <ScrollEdges edges={edges} color={c.card}>
+        <ScrollEdges edges={edges} color={c.card} surrounding={c.bg}>
           <Animated.FlatList
             {...listProps}
             ref={list}
@@ -172,7 +173,12 @@ function Entries({
             keyExtractor={(row) => String(row.repository.id)}
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ flexGrow: 1, backgroundColor: c.card }}
+            contentContainerStyle={{
+              flexGrow: 1,
+              backgroundColor: c.card,
+              // Compact rows are too close to the edges to stay clear of the blend there.
+              paddingVertical: settings.compactList ? 8 : 0,
+            }}
             refreshControl={
               <RefreshControl refreshing={refreshing} tintColor={c.accent} onRefresh={refresh} />
             }
