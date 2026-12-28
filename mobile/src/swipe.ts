@@ -3,7 +3,9 @@ export function wantsSwipe(dx: number, dy: number) {
 }
 
 export function swipeAction(dx: number, width: number, canUnsubscribe: boolean) {
-  if (width <= 0 || Math.abs(dx) < Math.min(width * 0.35, 140)) return null
-  if (dx < 0) return "read"
-  return canUnsubscribe ? "confirm" : null
+  if (!width) return null
+  const threshold = Math.min(width * 0.35, 140)
+  if (dx <= -threshold) return "read"
+  if (canUnsubscribe && dx >= threshold) return "confirm"
+  return null
 }
