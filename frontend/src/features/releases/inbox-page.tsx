@@ -110,7 +110,9 @@ export function InboxPage({ username }: { username: string }) {
     },
   })
 
-  const skipMoveOn = useMoveOnFromRepository(selected, {
+  // A list row can be selected before the notes load, or even if they fail to load.
+  const skipMoveOn = useMoveOnFromRepository(detail.data, {
+    entry,
     enabled: preferences?.mark_read_after_viewing ?? false,
     onMoveOn: actions.markViewed,
   })

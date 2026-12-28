@@ -65,13 +65,10 @@ export function useReleaseActions({ view, search, entryOf, onLeave }: ReleaseAct
   }
 
   /**
-   * The user viewed a repository's release and moved on: marks its entry as read, without a
-   * toast, if it is unread in the inbox. Whichever version was shown, the entry is what counts;
-   * an action that is waiting for its undo window is left to finish.
+   * Mark the viewed entry as read without a toast. Leave actions waiting for undo to finish.
    */
-  function markViewed(release: Release) {
-    const { repository } = release
-    const entry = entryOf(repository.id) ?? release
+  function markViewed(entry: Release) {
+    const { repository } = entry
     const waiting = pending.some((action) => action.repositoryId === repository.id)
     if (entry.read_at !== null || viewOf(entry, Date.now()) !== "inbox" || waiting) return
     markReadMutation.mutate({

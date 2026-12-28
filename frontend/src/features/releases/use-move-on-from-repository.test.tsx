@@ -13,10 +13,10 @@ const TOOL = makeRelease({ id: 3, repository: makeRepository({ id: 20 }) })
 
 function setup(enabled = true) {
   const onMoveOn = vi.fn()
+  const initialProps: { selected: Release | undefined; entry?: Release } = { selected: APP }
   const hook = renderHook(
-    ({ selected }: { selected: Release | undefined }) =>
-      useMoveOnFromRepository(selected, { enabled, onMoveOn }),
-    { initialProps: { selected: APP as Release | undefined } }
+    ({ selected, entry }) => useMoveOnFromRepository(selected, { enabled, entry, onMoveOn }),
+    { initialProps }
   )
   return { onMoveOn, ...hook }
 }
@@ -57,5 +57,21 @@ describe("useMoveOnFromRepository", () => {
     const disabled = setup(false)
     disabled.rerender({ selected: TOOL })
     expect(disabled.onMoveOn).not.toHaveBeenCalled()
+  })
+
+  it("keeps the viewed list entry while browsing older versions", () => {
+    const { onMoveOn, rerender } = setup()
+    rerender({ selected: APP_OLDER, entry: APP })
+    rerender({ selected: TOOL, entry: TOOL })
+    expect(onMoveOn).toHaveBeenCalledWith(APP)
+  })
+
+  it("does not skip the next visit after acting on an unloaded detail", () => {
+    const { onMoveOn, rerender, result } = setup()
+    rerender({ selected: undefined })
+    result.current()
+    rerender({ selected: TOOL })
+    rerender({ selected: undefined })
+    expect(onMoveOn).toHaveBeenLastCalledWith(TOOL)
   })
 })

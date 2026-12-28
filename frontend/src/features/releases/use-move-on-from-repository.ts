@@ -4,7 +4,9 @@ import type { Release } from "@/lib/api/types"
 
 interface Options {
   enabled: boolean
-  /** Called with the last release shown of the repository the user moved on from. */
+  /** The current list entry, which can change while the detail stays open. */
+  entry?: Release
+  /** Called with the entry the user viewed when moving on from its repository. */
   onMoveOn: (release: Release) => void
 }
 
@@ -15,7 +17,7 @@ interface Options {
  */
 export function useMoveOnFromRepository(
   selected: Release | undefined,
-  { enabled, onMoveOn }: Options
+  { enabled, entry, onMoveOn }: Options
 ) {
   const shown = useRef<Release | undefined>(undefined)
   const skipped = useRef(false)
@@ -23,9 +25,14 @@ export function useMoveOnFromRepository(
   // Runs after every render, so ``shown`` has the release's latest state.
   useEffect(() => {
     const left = shown.current
+    // Keep a viewed entry while browsing its older versions. A new list entry
+    // only becomes the target once its own detail has been shown.
+    if (left && left.repository.id === selected?.repository.id) {
+      shown.current = entry?.id === left.id ? entry : selected
+      return
+    }
     shown.current = selected
-    // Switching versions of the same repository stays on it.
-    if (!left || left.repository.id === selected?.repository.id) return
+    if (!left) return
     if (skipped.current) {
       skipped.current = false
       return
@@ -34,6 +41,6 @@ export function useMoveOnFromRepository(
   })
 
   return function skip() {
-    skipped.current = true
+    skipped.current = shown.current !== undefined
   }
 }

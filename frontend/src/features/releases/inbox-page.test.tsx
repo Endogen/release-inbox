@@ -20,6 +20,7 @@ const fetchMock = vi.fn()
 const release = makeListItem()
 let listStatus = 200
 let detailStatus = 200
+let autoRead = false
 
 function renderInbox(path = "/inbox") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -42,6 +43,7 @@ function renderInbox(path = "/inbox") {
 beforeEach(() => {
   listStatus = 200
   detailStatus = 200
+  autoRead = false
   localStorage.clear()
   vi.stubGlobal(
     "matchMedia",
@@ -78,12 +80,13 @@ beforeEach(() => {
       return detailStatus === 200
         ? Response.json({ ...release, body: "Release notes loaded", hide_rules: [] })
         : Response.json({ detail: "Unavailable" }, { status: detailStatus })
+    if (path.endsWith("/read")) return new Response(null, { status: 204 })
     if (path === "/api/releases/counts")
       return Response.json({ inbox: 1, read: 0, snoozed: 0, hidden: 0 })
     if (path === "/api/preferences")
       return Response.json({
         app_badge: false,
-        mark_read_after_viewing: false,
+        mark_read_after_viewing: autoRead,
         prereleases: "show",
       })
     if (path === "/api/repositories/10/releases") return Response.json([release])
@@ -108,6 +111,37 @@ it.each([
   fireEvent.keyDown(menu, { key: "ArrowDown" })
   fireEvent.click(await screen.findByRole("menuitem", { name: new RegExp(label) }))
   expect(copy).toHaveBeenCalledWith(url)
+})
+
+describe("mark as read after viewing", () => {
+  function readRequests() {
+    return fetchMock.mock.calls.map(([url]) => url).filter((url: string) => url.endsWith("/read"))
+  }
+
+  it("keeps a release unread when only the list entry loaded", async () => {
+    autoRead = true
+    detailStatus = 503
+    const client = renderInbox("/inbox?release=1")
+    await screen.findByText("Couldn't load the release")
+    await waitFor(() => expect(client.isFetching()).toBe(0))
+    fireEvent.click(screen.getByRole("button", { name: "Back to list" }))
+    await screen.findByText("acme/app")
+    expect(readRequests()).toEqual([])
+  })
+
+  it("marks the viewed entry when a newer release arrives while it is open", async () => {
+    autoRead = true
+    const client = renderInbox("/inbox?release=1")
+    await screen.findByText("Release notes loaded")
+    const newer = makeListItem({ id: 2, tag_name: "v2.0.0", older_count: 1 })
+    client.setQueryData(releaseKeys.list("inbox", ""), {
+      pages: [{ items: [newer], total: 1 }],
+      pageParams: [0],
+    })
+    await screen.findByText("v2.0.0")
+    fireEvent.click(screen.getByRole("button", { name: "Back to list" }))
+    await waitFor(() => expect(readRequests()).toEqual(["/api/releases/1/read"]))
+  })
 })
 
 describe("inbox request failures", () => {
