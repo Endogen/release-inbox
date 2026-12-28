@@ -188,6 +188,11 @@ function Entries({ api, scope }: { api: Api; scope: Scope }) {
   const [menu, setMenu] = useState<ReleaseListItem>()
   const { query, refreshing, refresh, loadMore, retry } = useEntries(api, scope)
   const items = mergePages(query.data?.pages ?? [])
+  const failure = query.error ? (
+    <View style={{ paddingHorizontal: 18 }}>
+      <Failure error={query.error} retry={retry} />
+    </View>
+  ) : null
   return (
     <>
       <FlatList
@@ -209,23 +214,13 @@ function Entries({ api, scope }: { api: Api; scope: Scope }) {
         )}
         onEndReachedThreshold={0.4}
         onEndReached={loadMore}
-        ListHeaderComponent={
-          query.error ? (
-            <View style={{ paddingHorizontal: 18 }}>
-              <Failure error={query.error} retry={retry} />
-            </View>
-          ) : null
-        }
-        ListEmptyComponent={
-          query.isPending ? (
-            <ActivityIndicator style={styles.centered} color={c.accent} />
-          ) : !query.error ? (
-            <Empty scope={scope} />
-          ) : null
-        }
+        ListHeaderComponent={query.isFetchNextPageError ? null : failure}
+        ListEmptyComponent={<Empty scope={scope} status={query.status} />}
         ListFooterComponent={
           query.isFetchingNextPage ? (
             <ActivityIndicator color={c.accent} style={{ padding: 20 }} />
+          ) : query.isFetchNextPageError ? (
+            failure
           ) : null
         }
       />
@@ -346,8 +341,10 @@ function Metadata({ item, view }: { item: ReleaseListItem; view: Folder }) {
   )
 }
 
-function Empty({ scope }: { scope: Scope }) {
+function Empty({ scope, status }: { scope: Scope; status: "pending" | "error" | "success" }) {
   const c = useColors()
+  if (status === "pending") return <ActivityIndicator style={styles.centered} color={c.accent} />
+  if (status === "error") return null
   const empty = scope.search
     ? "No matching releases"
     : scope.view === "inbox"
@@ -395,7 +392,7 @@ function useEntries(api: Api, scope: Scope) {
     if (query.hasNextPage && !query.isFetching && !query.isFetchNextPageError)
       void query.fetchNextPage()
   }
-  const retry = () => (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())
+  const retry = () => (query.isFetchNextPageError ? query.fetchNextPage() : refresh())
   return { query, refreshing, refresh, loadMore, retry }
 }
 
