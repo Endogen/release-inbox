@@ -36,6 +36,21 @@ def in_hours(hours: float) -> str:
     return (datetime.now(UTC) + timedelta(hours=hours)).isoformat()
 
 
+async def test_queued_announcement_skips_releases_already_read_or_snoozed(
+    container: Container,
+    synced: respx.Route,
+    user_client: AsyncClient,
+    sent: SentNotifications,
+) -> None:
+    queued = [WEB_OLD.id, WEB_NEW.id, TOOL.id]
+    await user_client.post(f"/api/releases/{WEB_OLD.id}/read", json={})
+    await user_client.post(f"/api/releases/{TOOL.id}/snooze", json={"until": in_hours(1)})
+
+    await container.notifier.announce_new_releases(queued)
+
+    assert [item.release_ids for item in sent] == [(WEB_NEW.id,)]
+
+
 @pytest.mark.parametrize("action", ["read", "snooze"])
 async def test_older_actions_respect_release_order_when_timestamps_tie(
     action: str,

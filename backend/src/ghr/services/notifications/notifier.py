@@ -9,9 +9,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import contains_eager
 
+from ghr.db import utcnow
 from ghr.domain import NotifyAbout, PrereleaseMode, View
 from ghr.models import Preferences, Release, Repository
-from ghr.services.filters import is_hidden
+from ghr.services.filters import ViewContext, in_view
 from ghr.services.notifications.message import (
     GITHUB_NOTIFICATIONS_URL,
     Notification,
@@ -65,7 +66,7 @@ class Notifier:
         )
 
     async def announce_new_releases(self, release_ids: Sequence[int]) -> None:
-        """Announce new releases, except hidden ones, those of muted repositories,
+        """Announce new releases still in the inbox, except those of muted repositories,
         pre-releases unless the user shows them normally, and releases without breaking
         changes if the user only wants to hear about those."""
         async with self._session_factory() as session:
@@ -78,7 +79,7 @@ class Notifier:
                 .where(
                     Release.id.in_(release_ids),
                     Repository.notifications_muted_at.is_(None),
-                    ~is_hidden(mode),
+                    in_view(View.INBOX, ViewContext(now=utcnow(), prereleases=mode)),
                 )
                 .order_by(Release.published_at.desc())
             )
