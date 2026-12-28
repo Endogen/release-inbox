@@ -7,7 +7,10 @@ import { openLink, styles, useColors } from "./ui"
 // Markdown is supplied by repository authors. Only hand off web links, and
 // let the reader choose whether to load images from external hosts.
 class NotesRenderer extends Renderer {
-  constructor(private readonly base: string) {
+  constructor(
+    private readonly base: string,
+    private readonly linkColor: string
+  ) {
     super()
   }
   link(children: string | ReactNode[], href: string, style?: TextStyle) {
@@ -16,7 +19,7 @@ class NotesRenderer extends Renderer {
       <Text
         key={this.getKey()}
         accessibilityRole="link"
-        style={style}
+        style={[{ color: this.linkColor, textDecorationLine: "underline" }, style]}
         onPress={() => openLink(url)}
       >
         {children}
@@ -26,10 +29,10 @@ class NotesRenderer extends Renderer {
     )
   }
   image(uri: string, alt?: string) {
-    return this.link(alt || "View image", uri, { textDecorationLine: "underline" })
+    return this.link(alt || "View image", uri)
   }
   linkImage(href: string, _image: string, alt?: string) {
-    return this.link(alt || "View image", href, { textDecorationLine: "underline" })
+    return this.link(alt || "View image", href)
   }
 }
 
@@ -38,7 +41,7 @@ export function Notes({ body, base }: { body: string | null; base: string }) {
   const options = useMemo(
     () => ({
       baseUrl: base,
-      renderer: new NotesRenderer(base),
+      renderer: new NotesRenderer(base, c.accent),
       theme: { colors: { code: c.fill, text: c.ink, link: c.accent, border: c.border } },
       styles: {
         text: styles.body,
