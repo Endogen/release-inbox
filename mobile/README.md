@@ -10,7 +10,8 @@ Use its origin, such as `https://releases.example.org`, and your Releases userna
   reload from the server or tap the sync icon to request a GitHub poll. Tap the active tab
   again to scroll to the top.
 - In Inbox and Snoozed, swipe left to mark an entry and its older matches as read. Swipe
-  right to review an unsubscribe confirmation. Canceling leaves the subscription intact.
+  right to review an unsubscribe confirmation. Completed actions slide the entry off that
+  edge and close the gap. A short swipe, cancellation or failed request restores the entry.
 - Open a release to read the notes, see combined changes, browse files or view the README.
   Tap the version tag for release history. Links and downloads open in the system browser.
   On servers configured for Claude, tap the summary button to request a summary.
@@ -26,7 +27,8 @@ Use its origin, such as `https://releases.example.org`, and your Releases userna
 
 The app keeps the server address in Expo SecureStore. The native networking stack manages the
 server's session cookie. The app checks for a valid session on launch and never saves the
-password. Use **Settings → Sign out** before switching servers.
+password. **Settings → Sign out** keeps the saved address and disables session restoration
+until you sign in again.
 
 ## Development
 
@@ -47,8 +49,9 @@ After changing native dependencies or app configuration, regenerate the native p
 `npx expo prebuild --clean --no-install`. This replaces the generated Android and iOS directories.
 Keep native configuration in `app.json` or Expo config plugins.
 
-Android uses a local Expo module in `modules/inbox-navigation` for the Material 3 navigation
-bar. Use a native build for Android development. Expo Go does not include this module.
+The local Expo module in `modules/inbox-navigation` provides Android's Material 3 navigation
+bar and the UIKit `UITabBar` on iOS. Use a native build for either platform. Expo Go does
+not include this module.
 
 ## Standalone previews
 

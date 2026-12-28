@@ -1,4 +1,5 @@
 {
-  "platforms": ["android"],
-  "android": { "modules": ["io.github.endogen.navigation.InboxNavigationModule"] }
+  "platforms": ["android", "apple"],
+  "android": { "modules": ["io.github.endogen.navigation.InboxNavigationModule"] },
+  "apple": { "modules": ["InboxNavigationModule"] }
 }
