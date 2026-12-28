@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState, type RefObject } from "react"
 import {
   ActivityIndicator,
   Alert,
@@ -14,81 +14,21 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import {
   AlarmClock,
   BellOff,
-  BookOpenCheck,
   CircleX,
   Ellipsis,
-  EyeOff,
   Inbox as InboxIcon,
   RefreshCw,
   Search,
   Settings2,
   Star,
-  type LucideIcon,
 } from "lucide-react-native"
-import type { Api, ReleaseListItem, Scope, View as Folder, ViewCounts } from "./client"
+import type { Api, ReleaseListItem, Scope, View as Folder } from "./client"
 import { mergePages } from "./client"
 import { Avatar, Chip, Failure, IconButton, styles, useColors } from "./ui"
 import { Detail } from "./Detail"
 import { Actions } from "./Actions"
+import { Navigation, folders } from "./Navigation"
 import { Settings } from "./Settings"
-
-const folders: { id: Folder; title: string; icon: LucideIcon }[] = [
-  { id: "inbox", title: "Inbox", icon: InboxIcon },
-  { id: "snoozed", title: "Snoozed", icon: AlarmClock },
-  { id: "read", title: "Read", icon: BookOpenCheck },
-  { id: "hidden", title: "Hidden", icon: EyeOff },
-]
-
-function Navigation({
-  view,
-  counts,
-  select,
-}: {
-  view: Folder
-  counts?: ViewCounts
-  select: (view: Folder) => void
-}) {
-  const c = useColors()
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        paddingVertical: 6,
-        borderTopColor: c.border,
-        borderTopWidth: StyleSheet.hairlineWidth,
-      }}
-    >
-      {folders.map(({ id, title, icon: Icon }) => {
-        const selected = view === id
-        const color = selected ? c.accent : c.muted
-        return (
-          <Pressable
-            key={id}
-            onPress={() => select(id)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            accessibilityLabel={counts ? `${title}, ${counts[id]}` : title}
-            style={{ flex: 1, alignItems: "center", gap: 3 }}
-          >
-            <View
-              style={{
-                paddingVertical: 5,
-                paddingHorizontal: 17,
-                borderRadius: 18,
-                backgroundColor: selected ? c.tint : "transparent",
-              }}
-            >
-              <Icon color={color} size={22} strokeWidth={selected ? 2.3 : 1.75} />
-            </View>
-            <Text style={{ fontWeight: selected ? "700" : "500", fontSize: 12, color }}>
-              {title}
-            </Text>
-          </Pressable>
-        )
-      })}
-    </View>
-  )
-}
 
 function Row({
   item,
@@ -182,7 +122,15 @@ function useSync(api: Api) {
   return { refresh: () => sync.mutate(), busy: polling || sync.isPending }
 }
 
-function Entries({ api, scope }: { api: Api; scope: Scope }) {
+function Entries({
+  api,
+  scope,
+  list,
+}: {
+  api: Api
+  scope: Scope
+  list: RefObject<FlatList<ReleaseListItem> | null>
+}) {
   const c = useColors()
   const [opened, setOpened] = useState<ReleaseListItem>()
   const [menu, setMenu] = useState<ReleaseListItem>()
@@ -196,6 +144,7 @@ function Entries({ api, scope }: { api: Api; scope: Scope }) {
   return (
     <>
       <FlatList
+        ref={list}
         data={items}
         keyExtractor={(row) => String(row.repository.id)}
         keyboardDismissMode="on-drag"
@@ -243,6 +192,7 @@ function Entries({ api, scope }: { api: Api; scope: Scope }) {
 
 export function Inbox({ api, username, exit }: { api: Api; username: string; exit: () => void }) {
   const c = useColors()
+  const list = useRef<FlatList<ReleaseListItem>>(null)
   const [view, setView] = useState<Folder>("inbox")
   const [text, setText] = useState("")
   const [search, setSearch] = useState("")
@@ -304,8 +254,15 @@ export function Inbox({ api, username, exit }: { api: Api; username: string; exi
           <IconButton icon={CircleX} label="Clear search" onPress={() => setText("")} />
         )}
       </View>
-      <Entries key={view + ":" + search} scope={{ view, search }} api={api} />
-      <Navigation view={view} counts={counts.data} select={setView} />
+      <Entries list={list} key={view + ":" + search} scope={{ view, search }} api={api} />
+      <Navigation
+        view={view}
+        counts={counts.data}
+        select={(next) => {
+          if (next === view) list.current?.scrollToOffset({ offset: 0 })
+          else setView(next)
+        }}
+      />
       {settings && (
         <Settings api={api} username={username} exit={exit} close={() => setSettings(false)} />
       )}

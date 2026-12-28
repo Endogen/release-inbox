@@ -1,0 +1,16 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'io.github.endogen.navigation'
+version = '1.0.0'
+
+android {
+  namespace 'io.github.endogen.navigation'
+  defaultConfig { versionName project.version.toString() }
+}
+
+dependencies {
+  implementation 'com.google.android.material:material:1.13.0'
+}

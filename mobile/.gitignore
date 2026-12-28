@@ -1,6 +1,6 @@
 node_modules/
 .expo/
-android/
+/android/
 ios/
 dist/
 *.log
@@ -13,3 +13,4 @@ dist/
 .metrics/
 target/
 coverage/
+modules/*/android/build/
