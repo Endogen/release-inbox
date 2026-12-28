@@ -14,11 +14,18 @@ import {
 
 const FADE_HEIGHT = 28
 
+// The setting is only available asynchronously. Later components start with the known value.
+let lastReduced = false
+
 export function useReduceMotion() {
-  const [reduced, setReduced] = useState(false)
+  const [reduced, setReduced] = useState(lastReduced)
   useEffect(() => {
-    const listener = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduced)
-    void AccessibilityInfo.isReduceMotionEnabled().then(setReduced)
+    function update(value: boolean) {
+      lastReduced = value
+      setReduced(value)
+    }
+    const listener = AccessibilityInfo.addEventListener("reduceMotionChanged", update)
+    void AccessibilityInfo.isReduceMotionEnabled().then(update)
     return () => listener.remove()
   }, [])
   return reduced

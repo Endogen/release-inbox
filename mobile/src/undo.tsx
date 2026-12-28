@@ -7,7 +7,16 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react"
-import { AccessibilityInfo, Alert, Animated, AppState, Pressable, Text, View } from "react-native"
+import {
+  AccessibilityInfo,
+  Alert,
+  Animated,
+  AppState,
+  Keyboard,
+  Pressable,
+  Text,
+  View,
+} from "react-native"
 import { useQueryClient } from "@tanstack/react-query"
 import {
   DeferredActionQueue,
@@ -36,6 +45,8 @@ export function UndoProvider({ api, children }: { api: Api; children: ReactNode 
     const refresh = () => cache.invalidateQueries({ queryKey: ["releases"] })
     const notices = new Notices()
     function show(notice: Notice, lifetime?: number) {
+      // It would cover the bar, for example after searching.
+      Keyboard.dismiss()
       notices.show(notice, lifetime)
       AccessibilityInfo.announceForAccessibility(`${notice.message}, ${notice.detail}`)
     }

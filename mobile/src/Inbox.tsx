@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react"
 import {
   ActivityIndicator,
   Alert,
@@ -393,8 +393,12 @@ function useEntries(api: Api, scope: Scope) {
 function useViewCounts(counts: ViewCounts | undefined, scope: Scope) {
   const cache = useQueryClient()
   const pending = usePendingRepositories(scope.view)
+  // The list can load after the counts, for example when the search changes.
+  const list = useSyncExternalStore(
+    (listener) => cache.getQueryCache().subscribe(listener),
+    () => cache.getQueryData<InfiniteData<ReleasePage>>(["releases", "list", scope])
+  )
   if (!counts || !pending.size) return counts
-  const list = cache.getQueryData<InfiniteData<ReleasePage>>(["releases", "list", scope])
   const waiting = mergePages(list?.pages ?? []).filter((item) => pending.has(item.repository.id))
   return { ...counts, [scope.view]: Math.max(0, counts[scope.view] - waiting.length) }
 }

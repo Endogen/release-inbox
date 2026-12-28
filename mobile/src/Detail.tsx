@@ -469,12 +469,17 @@ function useDetail({ api, entry, scope, close }: Props) {
   })
   const prefs = useQuery({ queryKey: ["preferences"], queryFn: api.preferences })
   const action = useAction()
+  const { queue } = useUndo()
   const release = detail.data
   const group = id === entry.id ? scope : null
   const older = group ? entry.older_count : 0
   function back() {
     if (action.isPending) return
-    if (prefs.data?.mark_read_after_viewing && shouldMarkRead(release, group)) {
+    // An action on this repository that can still be undone decides what happens to the entry.
+    const waiting = queue
+      .getSnapshot()
+      .some(({ repositoryId }) => repositoryId === entry.repository.id)
+    if (prefs.data?.mark_read_after_viewing && !waiting && shouldMarkRead(release, group)) {
       action.mutate(() => api.read(id, group))
     }
     close()
