@@ -17,7 +17,7 @@ import {
 } from "lucide-react-native"
 import { snoozeOptions } from "../../frontend/src/features/releases/snooze-times"
 import { isSnoozed } from "./client"
-import type { Api, Release, ReleaseDetail, Scope } from "./client"
+import type { Api, Release, ReleaseDetail, Repository, Scope } from "./client"
 import { Button, Failure, Field, openLink, Option, Sheet, useColors } from "./ui"
 
 interface Props {
@@ -38,6 +38,21 @@ export function useAction() {
     },
     onError: (error) => Alert.alert("Couldn’t update the inbox", error.message),
   })
+}
+
+export function confirmUnsubscribe(repo: Repository, confirm: () => void) {
+  Alert.alert(
+    "Stop watching on GitHub?",
+    `This ends all GitHub notifications for ${repo.full_name} and marks its releases as read.`,
+    [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Unsubscribe",
+        style: "destructive",
+        onPress: confirm,
+      },
+    ]
+  )
 }
 
 export function Actions({ api, release, scope, older, close, onMove }: Props) {
@@ -116,20 +131,7 @@ export function Actions({ api, release, scope, older, close, onMove }: Props) {
             danger
             icon={Unplug}
             title="Unsubscribe"
-            onPress={() =>
-              Alert.alert(
-                "Stop watching on GitHub?",
-                `This ends all GitHub notifications for ${repo.full_name} and marks its releases as read.`,
-                [
-                  { text: "Cancel", style: "cancel" },
-                  {
-                    text: "Unsubscribe",
-                    style: "destructive",
-                    onPress: () => run(() => api.unsubscribe(repo.id)),
-                  },
-                ]
-              )
-            }
+            onPress={() => confirmUnsubscribe(repo, () => run(() => api.unsubscribe(repo.id)))}
           />
         )}
       </View>

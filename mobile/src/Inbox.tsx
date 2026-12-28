@@ -29,6 +29,7 @@ import { Detail } from "./Detail"
 import { Actions } from "./Actions"
 import { Navigation, folders } from "./Navigation"
 import { Settings } from "./Settings"
+import { SwipeRow } from "./SwipeRow"
 
 function Row({
   item,
@@ -154,12 +155,14 @@ function Entries({
           <RefreshControl refreshing={refreshing} tintColor={c.accent} onRefresh={refresh} />
         }
         renderItem={({ item }) => (
-          <Row
-            view={scope.view}
-            item={item}
-            open={() => setOpened(item)}
-            more={() => setMenu(item)}
-          />
+          <SwipeRow api={api} scope={scope} item={item}>
+            <Row
+              view={scope.view}
+              item={item}
+              open={() => setOpened(item)}
+              more={() => setMenu(item)}
+            />
+          </SwipeRow>
         )}
         onEndReachedThreshold={0.4}
         onEndReached={loadMore}
