@@ -10,15 +10,14 @@ import {
 } from "react-native"
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context"
 import { StatusBar } from "expo-status-bar"
-import * as SecureStore from "expo-secure-store"
 import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { ArrowRight, Eye, EyeOff, KeyRound, Rocket, Server, UserRound } from "lucide-react-native"
 import { connect, type Api } from "./client"
 import { Button, Failure, Field, IconButton, styles, useColors } from "./ui"
 import { DisplayProvider, useDarkMode } from "./DisplayProvider"
+import { rememberLogin, savedServer } from "./session"
 import { Inbox } from "./Inbox"
 
-const serverKey = "releases.server"
 type Session = { api: Api; username: string }
 
 export function App() {
@@ -84,10 +83,10 @@ function useSignIn(
   useEffect(() => {
     let active = true
     async function resume() {
-      const saved = await SecureStore.getItemAsync(serverKey)
+      const { origin: saved, signedOut } = await savedServer()
       if (!active || !saved) return
       setAddress(saved)
-      if (!restore) return
+      if (!restore || signedOut) return
       const api: Api = connect(saved, () => expire(api))
       const user = await api.me()
       if (active) enter({ api, username: user.username })
@@ -108,7 +107,7 @@ function useSignIn(
     try {
       const api: Api = connect(address, () => expire(api))
       const user = await api.login(username.trim(), password)
-      await SecureStore.setItemAsync(serverKey, api.origin)
+      await rememberLogin(api.origin)
       enter({ api, username: user.username })
     } catch (err) {
       setError(err instanceof Error ? err : new Error("Sign-in failed."))

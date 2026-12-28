@@ -4,6 +4,7 @@ import { BackHandler, ScrollView, Text, View } from "react-native"
 import { Bell, BellOff, EyeOff, LogOut, TriangleAlert, X } from "lucide-react-native"
 import type { Api, Preferences } from "./client"
 import { DisplaySettings, Toggle } from "./DisplaySettings"
+import { signOut } from "./session"
 import { Channels } from "./Channels"
 import { expo } from "../app.json"
 import { Failure, Group, IconButton, Option, styles, useColors } from "./ui"
@@ -36,7 +37,7 @@ export function Settings({
       void cache.invalidateQueries({ queryKey: ["releases"] })
     },
   })
-  const logout = useMutation({ mutationFn: api.logout, onSuccess: exit })
+  const logout = useMutation({ mutationFn: () => signOut(api), onSuccess: exit })
   const error = prefs.error || save.error || logout.error
   return (
     <View style={styles.page}>
