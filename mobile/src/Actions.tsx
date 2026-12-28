@@ -40,12 +40,12 @@ export function useAction() {
   })
 }
 
-export function confirmUnsubscribe(repo: Repository, confirm: () => void) {
+export function confirmUnsubscribe(repo: Repository, confirm: () => void, cancel?: () => void) {
   Alert.alert(
     "Stop watching on GitHub?",
     `This ends all GitHub notifications for ${repo.full_name} and marks its releases as read.`,
     [
-      { text: "Cancel", style: "cancel" },
+      { text: "Cancel", style: "cancel", onPress: cancel },
       {
         text: "Unsubscribe",
         style: "destructive",

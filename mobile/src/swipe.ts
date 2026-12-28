@@ -9,3 +9,13 @@ export function swipeAction(dx: number, width: number, canUnsubscribe: boolean) 
   if (canUnsubscribe && dx >= threshold) return "confirm"
   return null
 }
+
+// A fast response must not refresh the list midway through the exit animation.
+export async function dismissSwipe(
+  action: NonNullable<ReturnType<typeof swipeAction>>,
+  width: number,
+  slide: (target: number) => Promise<void>,
+  write: () => Promise<unknown>
+) {
+  await Promise.all([slide(action === "read" ? -width : width), write()])
+}
