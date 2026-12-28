@@ -419,7 +419,6 @@ def _new_release(
         id=source.id,
         repository=repository,
         thread_id=thread.id,
-        published_at=source.published_at or source.created_at,
         read_at=None if thread.unread else (thread.last_read_at or thread.updated_at),
     )
     _copy_release_fields(release, source, item.etag)
@@ -432,7 +431,17 @@ def _apply_changes(release: Release, item: FetchedRelease) -> bool:
     def visible() -> tuple[object, ...]:
         # Download counts change all the time; they are stored, but aren't worth an update.
         files = [{**asset, "download_count": 0} for asset in release.assets or []]
-        return (release.tag_name, release.name, release.body, release.prerelease, files)
+        return (
+            release.tag_name,
+            release.name,
+            release.body,
+            release.html_url,
+            release.author_login,
+            release.author_avatar_url,
+            release.prerelease,
+            release.published_at,
+            files,
+        )
 
     before = visible()
     _copy_release_fields(release, item.release, item.etag)
@@ -440,6 +449,7 @@ def _apply_changes(release: Release, item: FetchedRelease) -> bool:
 
 
 def _copy_release_fields(release: Release, source: GitHubRelease, etag: str | None) -> None:
+    release.published_at = source.published_at or source.created_at
     release.tag_name = source.tag_name
     release.name = source.name or None
     release.body = source.body

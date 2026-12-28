@@ -1,7 +1,7 @@
 """Refreshing recently published releases."""
 
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 import respx
@@ -9,6 +9,7 @@ from httpx import Response
 from sqlalchemy import select
 
 from ghr.container import Container
+from ghr.events import RELEASES_CHANGED
 from ghr.models import Release
 from tests.conftest import SentNotifications, timestamp
 from tests.github_fixtures import FakeRelease, mock_github
@@ -56,6 +57,32 @@ async def test_picks_up_edits_conditionally_and_only_for_recent_releases(
     assert route.calls.last.request.headers["If-None-Match"] == '"v1"'
     refreshed = {str(call.request.url) for call in github_api.calls[calls_before:]}
     assert refreshed == {imported.refresh_url}
+
+
+@pytest.mark.parametrize("field", ["published_at", "html_url", "author"])
+async def test_refresh_updates_visible_metadata_and_notifies_open_tabs(
+    container: Container, github_api: respx.MockRouter, imported: FakeRelease, field: str
+) -> None:
+    edited = imported.release()
+    changes = {
+        "published_at": timestamp(),
+        "html_url": "https://github.com/acme/renamed/releases/tag/v2.0.0-rc.1",
+        "author": {"login": "new-login", "avatar_url": "https://avatars.test/new"},
+    }
+    edited[field] = changes[field]
+    github_api.get(imported.refresh_url).mock(return_value=Response(200, json=edited))
+
+    async with container.broker.subscribe() as events:
+        result = await container.sync.refresh_recent(published_within=WINDOW)
+        assert result.refreshed == 1
+        assert events.get_nowait() == RELEASES_CHANGED
+
+    release = await load(container, imported.id)
+    assert release is not None
+    assert release.published_at == datetime.fromisoformat(edited["published_at"])
+    assert release.html_url == edited["html_url"]
+    assert release.author_login == edited["author"]["login"]
+    assert release.author_avatar_url == edited["author"]["avatar_url"]
 
 
 async def test_unchanged_releases_are_cheap(
