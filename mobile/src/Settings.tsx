@@ -1,0 +1,132 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Modal, ScrollView, Text, View } from "react-native"
+import { SafeAreaView } from "react-native-safe-area-context"
+import { Bell, BellOff, CheckCheck, EyeOff, LogOut, TriangleAlert, X } from "lucide-react-native"
+import type { Api, Preferences } from "./client"
+import { Failure, Group, IconButton, Option, styles, useColors } from "./ui"
+
+export function Settings({
+  api,
+  username,
+  exit,
+  close,
+}: {
+  api: Api
+  username: string
+  exit: () => void
+  close: () => void
+}) {
+  const c = useColors()
+  const cache = useQueryClient()
+  const prefs = useQuery({ queryKey: ["preferences"], queryFn: api.preferences, staleTime: 0 })
+  const save = useMutation({
+    mutationFn: api.updatePreferences,
+    onSuccess: (data) => {
+      cache.setQueryData(["preferences"], data)
+      void cache.invalidateQueries({ queryKey: ["releases"] })
+    },
+  })
+  const logout = useMutation({ mutationFn: api.logout, onSuccess: exit })
+  const error = prefs.error || save.error || logout.error
+  return (
+    <Modal animationType="slide" onRequestClose={close}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+        <View style={styles.page}>
+          <View style={[styles.bar, { paddingLeft: 20 }]}>
+            <Text style={[styles.heading, { color: c.ink, flex: 1 }]}>Settings</Text>
+            <IconButton label="Close settings" icon={X} onPress={close} />
+          </View>
+          <ScrollView contentContainerStyle={{ padding: 18, gap: 16 }}>
+            {error && <Failure error={error} />}
+            {prefs.data && (
+              <PreferencesForm value={prefs.data} update={save.mutate} busy={save.isPending} />
+            )}
+            <Text style={[styles.label, { color: c.muted }]}>Account</Text>
+            <Group>
+              <View style={{ padding: 16, gap: 4 }}>
+                <Text style={[styles.title, { color: c.ink }]}>{username}</Text>
+                <Text style={{ color: c.muted }}>{api.origin}</Text>
+              </View>
+              <Option
+                icon={LogOut}
+                title="Sign out"
+                danger
+                disabled={logout.isPending}
+                onPress={() => logout.mutate()}
+              />
+            </Group>
+          </ScrollView>
+        </View>
+      </SafeAreaView>
+    </Modal>
+  )
+}
+
+const prereleaseOptions = [
+  { mode: "show", title: "Show normally", icon: Bell },
+  { mode: "mute", title: "Show without alerts", icon: BellOff },
+  { mode: "hide", title: "Move to Hidden", icon: EyeOff },
+] as const
+
+function PreferencesForm({
+  value,
+  update,
+  busy,
+}: {
+  value: Preferences
+  update: (changes: Partial<Preferences>) => void
+  busy: boolean
+}) {
+  const c = useColors()
+  const label = [styles.label, { color: c.muted }]
+  return (
+    <>
+      <Text style={label}>Inbox</Text>
+      <Group>
+        <Option
+          icon={CheckCheck}
+          title="Mark as read after viewing"
+          subtitle={
+            value.mark_read_after_viewing ? "On · When you close a release" : "Off · Mark manually"
+          }
+          selected={value.mark_read_after_viewing}
+          disabled={busy}
+          onPress={() => update({ mark_read_after_viewing: !value.mark_read_after_viewing })}
+        />
+      </Group>
+      <Text style={label}>Pre-releases</Text>
+      <Group>
+        {prereleaseOptions.map(({ mode, title, icon }) => (
+          <Option
+            key={mode}
+            title={title}
+            icon={icon}
+            selected={value.prereleases === mode}
+            disabled={busy}
+            onPress={() => update({ prereleases: mode })}
+          />
+        ))}
+      </Group>
+      <Text style={label}>Server notifications</Text>
+      <Group>
+        <Option
+          title="All releases"
+          icon={Bell}
+          disabled={busy}
+          selected={value.notify_about === "all"}
+          onPress={() => update({ notify_about: "all" })}
+        />
+        <Option
+          title="Breaking changes only"
+          icon={TriangleAlert}
+          disabled={busy}
+          selected={value.notify_about === "breaking"}
+          onPress={() => update({ notify_about: "breaking" })}
+        />
+      </Group>
+      <Text style={[styles.caption, { color: c.muted }]}>
+        These settings apply across your devices and existing notification channels.
+      </Text>
+    </>
+  )
+}

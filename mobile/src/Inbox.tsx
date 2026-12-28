@@ -1,0 +1,414 @@
+import { useEffect, useState } from "react"
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native"
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  AlarmClock,
+  BellOff,
+  BookOpenCheck,
+  CircleX,
+  Ellipsis,
+  EyeOff,
+  Inbox as InboxIcon,
+  RefreshCw,
+  Search,
+  Settings2,
+  Star,
+  type LucideIcon,
+} from "lucide-react-native"
+import type { Api, ReleaseListItem, Scope, View as Folder, ViewCounts } from "./client"
+import { mergePages } from "./client"
+import { Avatar, Chip, Failure, IconButton, styles, useColors } from "./ui"
+import { Detail } from "./Detail"
+import { Actions } from "./Actions"
+import { Settings } from "./Settings"
+
+const folders: { id: Folder; title: string; icon: LucideIcon }[] = [
+  { id: "inbox", title: "Inbox", icon: InboxIcon },
+  { id: "snoozed", title: "Snoozed", icon: AlarmClock },
+  { id: "read", title: "Read", icon: BookOpenCheck },
+  { id: "hidden", title: "Hidden", icon: EyeOff },
+]
+
+function Navigation({
+  view,
+  counts,
+  select,
+}: {
+  view: Folder
+  counts?: ViewCounts
+  select: (view: Folder) => void
+}) {
+  const c = useColors()
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        paddingVertical: 6,
+        borderTopColor: c.border,
+        borderTopWidth: StyleSheet.hairlineWidth,
+      }}
+    >
+      {folders.map(({ id, title, icon: Icon }) => {
+        const selected = view === id
+        const color = selected ? c.accent : c.muted
+        return (
+          <Pressable
+            key={id}
+            onPress={() => select(id)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
+            accessibilityLabel={counts ? `${title}, ${counts[id]}` : title}
+            style={{ flex: 1, alignItems: "center", gap: 3 }}
+          >
+            <View
+              style={{
+                paddingVertical: 5,
+                paddingHorizontal: 17,
+                borderRadius: 18,
+                backgroundColor: selected ? c.tint : "transparent",
+              }}
+            >
+              <Icon color={color} size={22} strokeWidth={selected ? 2.3 : 1.75} />
+            </View>
+            <Text style={{ fontWeight: selected ? "700" : "500", fontSize: 12, color }}>
+              {title}
+            </Text>
+          </Pressable>
+        )
+      })}
+    </View>
+  )
+}
+
+function Row({
+  item,
+  open,
+  more,
+  view,
+}: {
+  item: ReleaseListItem
+  open: () => void
+  more: () => void
+  view: Folder
+}) {
+  const c = useColors()
+  const { repository: repo } = item
+  return (
+    <View
+      style={[
+        styles.row,
+        {
+          paddingLeft: 16,
+          paddingRight: 4,
+          gap: 0,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderColor: c.border,
+        },
+      ]}
+    >
+      <Pressable
+        accessibilityRole="button"
+        onPress={open}
+        onLongPress={more}
+        style={({ pressed }) => [
+          styles.row,
+          {
+            paddingVertical: 17,
+            flex: 1,
+            alignItems: "flex-start",
+            gap: 13,
+            opacity: pressed ? 0.6 : 1,
+          },
+        ]}
+      >
+        <Avatar repo={repo} />
+        <View style={{ gap: 5, flex: 1 }}>
+          <View style={[styles.row, { gap: 5 }]}>
+            <Text style={[styles.title, { flexShrink: 1, color: c.ink }]} numberOfLines={1}>
+              {repo.full_name}
+            </Text>
+            {repo.notifications_muted_at && <BellOff color={c.muted} size={14} />}
+          </View>
+          <Text numberOfLines={2} style={{ fontSize: 15, color: c.ink, lineHeight: 20 }}>
+            {item.name || item.tag_name}
+          </Text>
+          <Metadata item={item} view={view} />
+        </View>
+      </Pressable>
+      <IconButton label={`Actions for ${repo.full_name}`} icon={Ellipsis} onPress={more} />
+    </View>
+  )
+}
+
+function useSync(api: Api) {
+  const cache = useQueryClient()
+  const [polling, setPolling] = useState(false)
+  const sync = useMutation({
+    mutationFn: api.sync,
+    onSuccess: (status) => {
+      if (status.rate_limited_until)
+        Alert.alert(
+          "GitHub rate limit",
+          `Sync will resume after ${new Date(status.rate_limited_until).toLocaleString()}.`
+        )
+      else setPolling(true)
+    },
+    onError: (error) => Alert.alert("Couldn’t sync", error.message),
+  })
+  const status = useQuery({
+    queryKey: ["sync"],
+    queryFn: api.status,
+    enabled: polling,
+    refetchInterval: 1500,
+    staleTime: 0,
+  })
+  useEffect(() => {
+    if (!polling || status.isFetching) return
+    if (!status.error && status.data?.in_progress !== false) return
+    setPolling(false)
+    reportSyncError(status.error, status.data?.last_error)
+    void cache.invalidateQueries({ queryKey: ["releases"] })
+  }, [cache, polling, status.data, status.error, status.isFetching])
+  return { refresh: () => sync.mutate(), busy: polling || sync.isPending }
+}
+
+function Entries({ api, scope }: { api: Api; scope: Scope }) {
+  const c = useColors()
+  const [opened, setOpened] = useState<ReleaseListItem>()
+  const [menu, setMenu] = useState<ReleaseListItem>()
+  const { query, refreshing, refresh, loadMore, retry } = useEntries(api, scope)
+  const items = mergePages(query.data?.pages ?? [])
+  return (
+    <>
+      <FlatList
+        data={items}
+        keyExtractor={(row) => String(row.repository.id)}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ flexGrow: 1, backgroundColor: c.card }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} tintColor={c.accent} onRefresh={refresh} />
+        }
+        renderItem={({ item }) => (
+          <Row
+            view={scope.view}
+            item={item}
+            open={() => setOpened(item)}
+            more={() => setMenu(item)}
+          />
+        )}
+        onEndReachedThreshold={0.4}
+        onEndReached={loadMore}
+        ListHeaderComponent={
+          query.error ? (
+            <View style={{ paddingHorizontal: 18 }}>
+              <Failure error={query.error} retry={retry} />
+            </View>
+          ) : null
+        }
+        ListEmptyComponent={
+          query.isPending ? (
+            <ActivityIndicator style={styles.centered} color={c.accent} />
+          ) : !query.error ? (
+            <Empty scope={scope} />
+          ) : null
+        }
+        ListFooterComponent={
+          query.isFetchingNextPage ? (
+            <ActivityIndicator color={c.accent} style={{ padding: 20 }} />
+          ) : null
+        }
+      />
+      {opened && (
+        <Detail api={api} entry={opened} scope={scope} close={() => setOpened(undefined)} />
+      )}
+      {menu && (
+        <Actions
+          api={api}
+          release={menu}
+          scope={scope}
+          older={menu.older_count}
+          close={() => setMenu(undefined)}
+          onMove={() => setMenu(undefined)}
+        />
+      )}
+    </>
+  )
+}
+
+export function Inbox({ api, username, exit }: { api: Api; username: string; exit: () => void }) {
+  const c = useColors()
+  const [view, setView] = useState<Folder>("inbox")
+  const [text, setText] = useState("")
+  const [search, setSearch] = useState("")
+  const [settings, setSettings] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(text.trim()), 250)
+    return () => clearTimeout(timer)
+  }, [text])
+  const counts = useQuery({
+    queryKey: ["releases", "counts", search],
+    queryFn: ({ signal }) => api.counts(search, signal),
+    refetchInterval: 60000,
+  })
+  const sync = useSync(api)
+  const title = folders.find((folder) => folder.id === view)?.title
+  return (
+    <View style={styles.page}>
+      <View style={[styles.bar, { paddingLeft: 18, paddingTop: 10 }]}>
+        <Text style={[styles.heading, { color: c.ink, fontSize: 32 }]}>{title}</Text>
+        {counts.data && <Chip text={String(counts.data[view])} />}
+        <View style={{ flex: 1 }} />
+        <IconButton
+          icon={RefreshCw}
+          label="Sync with GitHub"
+          busy={sync.busy}
+          onPress={sync.refresh}
+        />
+        <IconButton icon={Settings2} label="Settings" onPress={() => setSettings(true)} />
+      </View>
+      <View
+        style={[
+          styles.row,
+          {
+            backgroundColor: c.fill,
+            marginHorizontal: 16,
+            marginTop: 6,
+            marginBottom: 15,
+            borderRadius: 13,
+            minHeight: 44,
+            paddingLeft: 14,
+          },
+        ]}
+      >
+        <Search size={19} color={c.muted} />
+        <TextInput
+          style={{ flex: 1, fontSize: 16, color: c.ink, paddingVertical: 10 }}
+          placeholderTextColor={c.muted}
+          value={text}
+          onChangeText={setText}
+          maxLength={200}
+          placeholder="Search releases"
+          accessibilityLabel="Search releases"
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="search"
+          onSubmitEditing={() => setSearch(text.trim())}
+        />
+        {text.length > 0 && (
+          <IconButton icon={CircleX} label="Clear search" onPress={() => setText("")} />
+        )}
+      </View>
+      <Entries key={view + ":" + search} scope={{ view, search }} api={api} />
+      <Navigation view={view} counts={counts.data} select={setView} />
+      {settings && (
+        <Settings api={api} username={username} exit={exit} close={() => setSettings(false)} />
+      )}
+    </View>
+  )
+}
+
+function Metadata({ item, view }: { item: ReleaseListItem; view: Folder }) {
+  const c = useColors()
+  const { repository: repo } = item
+  const snoozed = view === "snoozed" && item.snoozed_until
+  const time = releaseTime(item.published_at, snoozed)
+  return (
+    <View style={styles.wrap}>
+      {snoozed && <AlarmClock size={13} color={c.accent} />}
+      <Text style={[styles.caption, { color: snoozed ? c.accent : c.muted }]}>{time}</Text>
+      {repo.stargazers_count !== null && (
+        <View style={[styles.row, { gap: 3 }]}>
+          <Star color={c.muted} size={13} />
+          <Text style={[styles.caption, { color: c.muted }]}>
+            {repo.stargazers_count.toLocaleString()}
+          </Text>
+        </View>
+      )}
+      {item.older_count > 0 && (
+        <Text style={{ color: c.accent, fontSize: 13, fontWeight: "600" }}>
+          +{item.older_count} older
+        </Text>
+      )}
+      {item.breaking && <Chip warn text="Breaking" />}
+      {item.prerelease && <Chip text="Pre-release" />}
+    </View>
+  )
+}
+
+function Empty({ scope }: { scope: Scope }) {
+  const c = useColors()
+  const empty = scope.search
+    ? "No matching releases"
+    : scope.view === "inbox"
+      ? "You’re all caught up"
+      : `No ${scope.view} releases`
+  return (
+    <View style={styles.centered}>
+      <View style={{ padding: 18, borderRadius: 24, backgroundColor: c.tint }}>
+        {scope.search ? (
+          <Search size={30} color={c.accent} />
+        ) : (
+          <InboxIcon size={30} color={c.accent} />
+        )}
+      </View>
+      <Text style={[styles.title, { color: c.ink }]}>{empty}</Text>
+      <Text style={{ color: c.muted, textAlign: "center" }}>
+        {scope.search ? "Try another repository, tag or keyword." : "Pull down to refresh."}
+      </Text>
+    </View>
+  )
+}
+
+function useEntries(api: Api, scope: Scope) {
+  const query = useInfiniteQuery({
+    queryKey: ["releases", "list", scope],
+    queryFn: ({ pageParam, signal }) => api.page(scope, pageParam, signal),
+    initialPageParam: 0,
+    getNextPageParam: (last, _pages, offset) => {
+      const next = offset + last.items.length
+      return last.items.length && next < last.total ? next : undefined
+    },
+    refetchInterval: 60000,
+  })
+  const cache = useQueryClient()
+  const [refreshing, setRefreshing] = useState(false)
+  const refresh = async () => {
+    setRefreshing(true)
+    try {
+      await cache.invalidateQueries({ queryKey: ["releases"] })
+    } finally {
+      setRefreshing(false)
+    }
+  }
+  const loadMore = () => {
+    if (query.hasNextPage && !query.isFetching && !query.isFetchNextPageError)
+      void query.fetchNextPage()
+  }
+  const retry = () => (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())
+  return { query, refreshing, refresh, loadMore, retry }
+}
+
+function reportSyncError(error: Error | null, lastError: string | null | undefined) {
+  const message = error?.message || lastError
+  if (message) Alert.alert("Couldn’t sync", message)
+}
+
+function releaseTime(published: string, snoozed: string | null | false) {
+  const date = new Date(snoozed || published)
+  return date.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    ...(snoozed ? { hour: "numeric", minute: "2-digit" } : {}),
+  })
+}

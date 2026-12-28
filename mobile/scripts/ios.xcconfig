@@ -1,0 +1,3 @@
+// Some SVG resource bundles still target iOS 12.4, which Xcode 27 rejects.
+// Apply the app's minimum version to the generated CocoaPods project too.
+IPHONEOS_DEPLOYMENT_TARGET = 16.4
