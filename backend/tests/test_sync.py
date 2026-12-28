@@ -12,7 +12,7 @@ from ghr.container import Container
 from ghr.events import Event
 from ghr.github.client import format_timestamp
 from ghr.models import Release, Repository, SyncState
-from tests.conftest import GITHUB_API, SentNotifications
+from tests.conftest import GITHUB_API, SentNotifications, list_ids
 from tests.github_fixtures import ISSUE_NOTIFICATION, FakeRelease, mock_github, mock_release
 
 FIRST = FakeRelease(1, 10, "acme/app", "v1.0.0", "2026-10-01T10:00:00Z")
@@ -260,8 +260,13 @@ async def test_new_releases_are_announced_after_the_first_import(
     ]
 
 
-async def test_watching_again_after_unsubscribing_brings_the_repository_back(
-    container: Container, github_api: respx.MockRouter, user_client: AsyncClient
+@pytest.mark.parametrize("rewatched", [False, True])
+async def test_only_new_notifications_after_unsubscribing_bring_the_repository_back(
+    container: Container,
+    github_api: respx.MockRouter,
+    user_client: AsyncClient,
+    sent: SentNotifications,
+    rewatched: bool,
 ) -> None:
     mock_github(github_api, [FIRST])
     await container.sync.sync()
@@ -275,8 +280,16 @@ async def test_watching_again_after_unsubscribing_brings_the_repository_back(
     later = FakeRelease(
         6, 10, "acme/app", "v1.1.0", format_timestamp(unsubscribed_at + timedelta(minutes=1))
     )
-    mock_github(github_api, [FIRST, later])
-    await container.sync.sync()
+    delayed = FakeRelease(
+        7, 10, "acme/app", "v1.0.1", format_timestamp(unsubscribed_at - timedelta(minutes=1))
+    )
+    mock_github(github_api, [later, delayed] if rewatched else [delayed])
+    assert (await container.sync.sync()).error is None
+    await container.tasks.wait()
 
+    assert await list_ids(user_client, "inbox") == ([later.id] if rewatched else [])
+    assert [item.release_ids for item in sent] == ([(later.id,)] if rewatched else [])
     async with container.session_factory() as session:
-        assert (await session.get_one(Repository, 10)).unsubscribed_at is None
+        assert (await session.get_one(Release, delayed.id)).read_at == unsubscribed_at
+        repository = await session.get_one(Repository, 10)
+        assert repository.unsubscribed_at == (None if rewatched else unsubscribed_at)

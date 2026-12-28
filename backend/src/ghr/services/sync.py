@@ -161,9 +161,11 @@ class NotificationSyncService:
             return
         await self._store_repositories(release_threads)
         pending = await self._unknown(release_threads)
+        # A rewatch can arrive before older threads, even in an earlier batch.
+        unsubscribe_cutoffs: dict[int, datetime] = {}
         for start in range(0, len(pending), _BATCH_SIZE):
             fetched = await self._fetch_new_releases(pending[start : start + _BATCH_SIZE])
-            stored = await self._store_releases(fetched)
+            stored = await self._store_releases(fetched, unsubscribe_cutoffs)
             if stored:
                 into.extend(stored)
                 self._broker.publish(RELEASES_CHANGED)
@@ -203,7 +205,9 @@ class NotificationSyncService:
         ]
 
     async def _store_releases(
-        self, fetched: Sequence[tuple[NotificationThread, FetchedRelease]]
+        self,
+        fetched: Sequence[tuple[NotificationThread, FetchedRelease]],
+        unsubscribe_cutoffs: dict[int, datetime],
     ) -> list[Release]:
         stored: list[Release] = []
         async with self._session_factory() as session:
@@ -212,10 +216,14 @@ class NotificationSyncService:
                     continue
                 repository = await session.get(Repository, thread.repository.id)
                 assert repository is not None  # stored by _store_repositories
-                if repository.unsubscribed_at and thread.updated_at > repository.unsubscribed_at:
-                    # The repository was watched again on GitHub after being unsubscribed here.
-                    repository.unsubscribed_at = None
                 release = _new_release(thread, item, repository)
+                if repository.unsubscribed_at is not None:
+                    unsubscribe_cutoffs[repository.id] = repository.unsubscribed_at
+                if cutoff := unsubscribe_cutoffs.get(repository.id):
+                    if thread.updated_at > cutoff:
+                        repository.unsubscribed_at = None
+                    elif thread.unread:
+                        release.read_at = cutoff
                 session.add(release)
                 stored.append(release)
             await session.flush()
