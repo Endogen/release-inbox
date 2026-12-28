@@ -1,10 +1,12 @@
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import {
   ActivityIndicator,
   Alert,
   Image,
+  Keyboard,
   Linking,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -259,6 +261,23 @@ export function Option({
   )
 }
 
+/**
+ * Space the Android keyboard takes above the bottom safe area. Edge-to-edge windows aren't
+ * resized for it. Always 0 on iOS, where the scroll views adjust themselves.
+ */
+export function useKeyboardHeight() {
+  const [height, setHeight] = useState(0)
+  useEffect(() => {
+    if (Platform.OS !== "android") return
+    const listeners = [
+      Keyboard.addListener("keyboardDidShow", (event) => setHeight(event.endCoordinates.height)),
+      Keyboard.addListener("keyboardDidHide", () => setHeight(0)),
+    ]
+    return () => listeners.forEach((listener) => listener.remove())
+  }, [])
+  return height
+}
+
 // Native modals have a separate view hierarchy and need their own inset measurements.
 export function Screen({
   close,
@@ -288,10 +307,18 @@ export function Sheet({
   children: ReactNode
 }) {
   const c = useColors()
+  const keyboard = useKeyboardHeight()
   return (
     <Modal transparent animationType="fade" onRequestClose={close}>
       <SafeAreaProvider>
-        <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "#07091c66" }}>
+        <View
+          style={{
+            flex: 1,
+            justifyContent: "flex-end",
+            backgroundColor: "#07091c66",
+            paddingBottom: keyboard,
+          }}
+        >
           <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Dismiss" />
           <SlideUp style={{ width: "100%", maxWidth: 680, alignSelf: "center", maxHeight: "88%" }}>
             <SafeAreaView

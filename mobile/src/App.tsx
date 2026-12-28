@@ -13,7 +13,7 @@ import { StatusBar } from "expo-status-bar"
 import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { ArrowRight, Eye, EyeOff, KeyRound, Rocket, Server, UserRound } from "lucide-react-native"
 import { connect, type Api } from "./client"
-import { Button, Failure, Field, IconButton, styles, useColors } from "./ui"
+import { Button, Failure, Field, IconButton, styles, useColors, useKeyboardHeight } from "./ui"
 import { DisplayProvider, useDarkMode } from "./DisplayProvider"
 import { rememberLogin, savedServer } from "./session"
 import { Inbox } from "./Inbox"
@@ -155,11 +155,12 @@ function SignIn({
     error,
     submit,
   } = useSignIn(restore, expire, enter)
+  const keyboard = useKeyboardHeight()
   const incomplete = [address.trim(), username.trim(), password].includes("")
   if (restoring) return <ActivityIndicator style={styles.centered} color={c.accent} size="large" />
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1 }}
+      style={{ flex: 1, paddingBottom: keyboard }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView
