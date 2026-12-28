@@ -1,7 +1,7 @@
 """Refreshing recently published releases."""
 
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 import respx
@@ -10,7 +10,9 @@ from sqlalchemy import select
 
 from ghr.container import Container
 from ghr.events import RELEASES_CHANGED
+from ghr.github.client import format_timestamp
 from ghr.models import Release
+from ghr.services import sync
 from tests.conftest import SentNotifications, timestamp
 from tests.github_fixtures import FakeRelease, mock_github
 
@@ -91,6 +93,35 @@ async def test_unchanged_releases_are_cheap(
     github_api.get(imported.refresh_url).mock(return_value=Response(304))
 
     assert (await container.sync.refresh_recent(published_within=WINDOW)).refreshed == 0
+
+
+async def test_refresh_handles_a_mixed_batch_including_the_window_boundary(
+    container: Container,
+    github_api: respx.MockRouter,
+    beta: FakeRelease,
+    monkeypatch: pytest.MonkeyPatch,
+    sent: SentNotifications,
+) -> None:
+    now = datetime.now(UTC).replace(microsecond=0)
+    monkeypatch.setattr(sync, "utcnow", lambda: now)
+    assert (await container.sync.refresh_recent(published_within=WINDOW)).refreshed == 0
+    boundary = replace(beta, id=2, published_at=format_timestamp(now - WINDOW))
+    deleted = replace(beta, id=3)
+    mock_github(github_api, [beta, boundary, deleted])
+    await container.sync.sync()
+    github_api.get(beta.refresh_url).mock(return_value=Response(304))
+    edited = replace(boundary, name="Corrected title")
+    github_api.get(boundary.refresh_url).mock(return_value=Response(200, json=edited.release()))
+    github_api.get(deleted.refresh_url).mock(return_value=Response(404))
+    github_api.get("/repositories/10").mock(return_value=Response(200, json={"id": 10}))
+
+    assert (await container.sync.refresh_recent(published_within=WINDOW)).refreshed == 2
+    await container.tasks.wait()
+    assert sent == []
+    assert await load(container, beta.id) is not None
+    assert await load(container, deleted.id) is None
+    stored = await load(container, boundary.id)
+    assert stored is not None and stored.name == edited.name
 
 
 async def test_promotion_to_a_release_is_announced(

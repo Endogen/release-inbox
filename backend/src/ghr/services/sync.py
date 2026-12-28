@@ -236,84 +236,80 @@ class NotificationSyncService:
 
     async def _refresh_recent(self, published_within: timedelta) -> int:
         async with self._session_factory() as session:
-            candidates = list(
-                await session.scalars(
-                    select(Release).where(Release.published_at >= utcnow() - published_within)
+            candidates = (
+                await session.execute(
+                    select(Release.id, Release.repository_id, Release.etag).where(
+                        Release.published_at >= utcnow() - published_within
+                    )
                 )
-            )
+            ).all()
         if not candidates:
             return 0
 
         results = await gather_limited(
             (
-                self._fetch_tolerantly(
-                    GitHubClient.release_path(release.repository_id, release.id),
-                    etag=release.etag,
-                )
-                for release in candidates
+                self._fetch_tolerantly(GitHubClient.release_path(repo_id, release_id), etag=etag)
+                for release_id, repo_id, etag in candidates
             ),
             limit=_FETCH_CONCURRENCY,
         )
-        gone = await self._confirm_deleted(
-            [
-                release
-                for release, result in zip(candidates, results, strict=True)
-                if result is _Skipped.GONE
-            ]
-        )
+        updates: dict[int, FetchedRelease] = {}
+        missing: dict[int, int] = {}
+        for (release_id, repo_id, _), result in zip(candidates, results, strict=True):
+            if isinstance(result, FetchedRelease):
+                updates[release_id] = result
+            elif result is _Skipped.GONE:
+                missing[release_id] = repo_id
+        gone = await self._confirm_deleted(missing)
+        if not updates and not gone:
+            return 0
+        return await self._store_refresh(updates, gone)
 
-        changed: set[int] = set()
+    async def _store_refresh(self, updates: dict[int, FetchedRelease], gone: set[int]) -> int:
+        """Load current read state and notes only for releases that may have changed."""
+        changed = 0
         promoted: list[int] = []
         touched: set[int] = set()
         async with self._session_factory() as session:
-            stored = {
-                release.id: release
-                for release in await session.scalars(
-                    select(Release).where(Release.id.in_([item.id for item in candidates]))
-                )
-            }
-            for candidate, result in zip(candidates, results, strict=True):
-                release = stored.get(candidate.id)
-                if release is None:
-                    continue
+            stored = await session.scalars(
+                select(Release).where(Release.id.in_(updates.keys() | gone))
+            )
+            for release in stored:
                 if release.id in gone:
                     logger.info("Release %s was deleted on GitHub", release.id)
                     await session.delete(release)
-                elif isinstance(result, FetchedRelease):
+                else:
                     was_prerelease = release.prerelease
-                    if not _apply_changes(release, result):
+                    if not _apply_changes(release, updates[release.id]):
                         continue
                     if was_prerelease and not release.prerelease and release.read_at is None:
                         promoted.append(release.id)
-                else:
-                    continue
-                changed.add(release.id)
+                changed += 1
                 touched.add(release.repository_id)
             await session.flush()
             await _classify(session, touched)
             await session.commit()
 
         if changed:
-            logger.info("Refreshed %d releases", len(changed))
+            logger.info("Refreshed %d releases", changed)
             self._broker.publish(RELEASES_CHANGED)
         if promoted:
             # A pre-release that became a release is news, even if pre-releases are muted.
             self._tasks.spawn(self._notifier.announce_new_releases(promoted), name="announce")
-        return len(changed)
+        return changed
 
-    async def _confirm_deleted(self, releases: Sequence[Release]) -> set[int]:
+    async def _confirm_deleted(self, missing: dict[int, int]) -> set[int]:
         """Releases whose 404 means deleted: their repository is still accessible.
 
         If the repository itself is gone or inaccessible (token lost access, SSO), the
         releases are kept rather than losing their read and snooze state.
         """
-        repositories = {release.repository_id for release in releases}
         reachable = {
             repository_id
-            for repository_id in repositories
+            for repository_id in set(missing.values())
             if await self._github.repository_exists(repository_id)
         }
-        return {release.id for release in releases if release.repository_id in reachable}
+        return {release_id for release_id, repo_id in missing.items() if repo_id in reachable}
 
     # Shared helpers
 
