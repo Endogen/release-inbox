@@ -223,3 +223,25 @@ test("combined summaries send only the newest 20 releases without truncating the
   assert.equal(rows.length, 23)
   assert.deepEqual(summaryReleaseIds([{ id: 4 }, { id: 9 }]), [4, 9])
 })
+
+test("settings can check channels, send an explicit test and sync the badge preference", async (t) => {
+  const calls: Request[] = []
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    calls.push(new Request(url, init))
+    return Response.json({ delivered: { ntfy: true } })
+  })
+  const api = connect(host, () => {})
+  await api.channels()
+  assert.equal(calls.length, 1)
+  assert.deepEqual(await api.testNotifications(), { delivered: { ntfy: true } })
+  await api.updatePreferences({ app_badge: true })
+  assert.deepEqual(
+    calls.map((r) => [r.method, new URL(r.url).pathname]),
+    [
+      ["GET", "/api/notifications/channels"],
+      ["POST", "/api/notifications/test"],
+      ["PATCH", "/api/preferences"],
+    ]
+  )
+  assert.deepEqual(await calls[2].json(), { app_badge: true })
+})

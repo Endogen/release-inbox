@@ -19,7 +19,7 @@ const UNITS: ReadonlyArray<{
 ]
 
 // Relative phrases match the English UI copy; absolute dates follow the user's locale.
-const relativeFormat = new Intl.RelativeTimeFormat("en", { numeric: "auto" })
+let relativeFormat: Intl.RelativeTimeFormat | undefined
 const absoluteFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
@@ -48,6 +48,7 @@ export function formatRelative(date: string | Date, now: number): string {
   const age = elapsed(date, now)
   const match = UNITS.find(({ size }) => age >= size)
   if (!match) return "just now"
+  relativeFormat ??= new Intl.RelativeTimeFormat("en", { numeric: "auto" })
   return relativeFormat.format(-Math.floor(age / match.size), match.unit)
 }
 

@@ -29,6 +29,8 @@ import { Detail } from "./Detail"
 import { Actions } from "./Actions"
 import { Navigation, folders } from "./Navigation"
 import { Settings } from "./Settings"
+import { formatAge } from "../../frontend/src/lib/time"
+import { useDisplay } from "./DisplayProvider"
 import { SwipeRow } from "./SwipeRow"
 
 function Row({
@@ -43,6 +45,7 @@ function Row({
   view: Folder
 }) {
   const c = useColors()
+  const { settings } = useDisplay()
   const { repository: repo } = item
   return (
     <View
@@ -64,7 +67,7 @@ function Row({
         style={({ pressed }) => [
           styles.row,
           {
-            paddingVertical: 17,
+            paddingVertical: settings.compactList ? 8 : 17,
             flex: 1,
             alignItems: "flex-start",
             gap: 13,
@@ -72,15 +75,18 @@ function Row({
           },
         ]}
       >
-        <Avatar repo={repo} />
-        <View style={{ gap: 5, flex: 1 }}>
+        <Avatar repo={repo} size={settings.compactList ? 32 : 42} />
+        <View style={{ gap: settings.compactList ? 2 : 5, flex: 1 }}>
           <View style={[styles.row, { gap: 5 }]}>
             <Text style={[styles.title, { flexShrink: 1, color: c.ink }]} numberOfLines={1}>
               {repo.full_name}
             </Text>
             {repo.notifications_muted_at && <BellOff color={c.muted} size={14} />}
           </View>
-          <Text numberOfLines={2} style={{ fontSize: 15, color: c.ink, lineHeight: 20 }}>
+          <Text
+            numberOfLines={settings.compactList ? 1 : 2}
+            style={{ fontSize: 15, color: c.ink, lineHeight: 20 }}
+          >
             {item.name || item.tag_name}
           </Text>
           <Metadata item={item} view={view} />
@@ -212,77 +218,80 @@ export function Inbox({ api, username, exit }: { api: Api; username: string; exi
   const sync = useSync(api)
   const title = folders.find((folder) => folder.id === view)?.title
   return (
-    <View style={styles.page}>
-      <View style={[styles.bar, { paddingLeft: 18, paddingTop: 10 }]}>
-        <Text style={[styles.heading, { color: c.ink, fontSize: 32 }]}>{title}</Text>
-        {counts.data && <Chip text={String(counts.data[view])} />}
-        <View style={{ flex: 1 }} />
-        <IconButton
-          icon={RefreshCw}
-          label="Sync with GitHub"
-          busy={sync.busy}
-          onPress={sync.refresh}
+    <>
+      <View style={[styles.page, settings && { display: "none" }]}>
+        <View style={[styles.bar, { paddingLeft: 18, paddingTop: 10 }]}>
+          <Text style={[styles.heading, { color: c.ink, fontSize: 32 }]}>{title}</Text>
+          {counts.data && <Chip text={String(counts.data[view])} />}
+          <View style={{ flex: 1 }} />
+          <IconButton
+            icon={RefreshCw}
+            label="Sync with GitHub"
+            busy={sync.busy}
+            onPress={sync.refresh}
+          />
+          <IconButton icon={Settings2} label="Settings" onPress={() => setSettings(true)} />
+        </View>
+        <View
+          style={[
+            styles.row,
+            {
+              backgroundColor: c.fill,
+              marginHorizontal: 16,
+              marginTop: 6,
+              marginBottom: 15,
+              borderRadius: 13,
+              minHeight: 44,
+              paddingLeft: 14,
+            },
+          ]}
+        >
+          <Search size={19} color={c.muted} />
+          <TextInput
+            style={{ flex: 1, fontSize: 16, color: c.ink, paddingVertical: 10 }}
+            placeholderTextColor={c.muted}
+            value={text}
+            onChangeText={setText}
+            maxLength={200}
+            placeholder="Search releases"
+            accessibilityLabel="Search releases"
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+            onSubmitEditing={() => setSearch(text.trim())}
+          />
+          {text.length > 0 && (
+            <IconButton icon={CircleX} label="Clear search" onPress={() => setText("")} />
+          )}
+        </View>
+        <Entries list={list} key={view + ":" + search} scope={{ view, search }} api={api} />
+        <Navigation
+          view={view}
+          counts={counts.data}
+          select={(next) => {
+            if (next === view) list.current?.scrollToOffset({ offset: 0 })
+            else setView(next)
+          }}
         />
-        <IconButton icon={Settings2} label="Settings" onPress={() => setSettings(true)} />
       </View>
-      <View
-        style={[
-          styles.row,
-          {
-            backgroundColor: c.fill,
-            marginHorizontal: 16,
-            marginTop: 6,
-            marginBottom: 15,
-            borderRadius: 13,
-            minHeight: 44,
-            paddingLeft: 14,
-          },
-        ]}
-      >
-        <Search size={19} color={c.muted} />
-        <TextInput
-          style={{ flex: 1, fontSize: 16, color: c.ink, paddingVertical: 10 }}
-          placeholderTextColor={c.muted}
-          value={text}
-          onChangeText={setText}
-          maxLength={200}
-          placeholder="Search releases"
-          accessibilityLabel="Search releases"
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="search"
-          onSubmitEditing={() => setSearch(text.trim())}
-        />
-        {text.length > 0 && (
-          <IconButton icon={CircleX} label="Clear search" onPress={() => setText("")} />
-        )}
-      </View>
-      <Entries list={list} key={view + ":" + search} scope={{ view, search }} api={api} />
-      <Navigation
-        view={view}
-        counts={counts.data}
-        select={(next) => {
-          if (next === view) list.current?.scrollToOffset({ offset: 0 })
-          else setView(next)
-        }}
-      />
       {settings && (
         <Settings api={api} username={username} exit={exit} close={() => setSettings(false)} />
       )}
-    </View>
+    </>
   )
 }
 
 function Metadata({ item, view }: { item: ReleaseListItem; view: Folder }) {
   const c = useColors()
+  const { settings } = useDisplay()
   const { repository: repo } = item
   const snoozed = view === "snoozed" && item.snoozed_until
-  const time = releaseTime(item.published_at, snoozed)
+  const time = releaseTime(item.published_at, snoozed, settings.dates)
   return (
     <View style={styles.wrap}>
       {snoozed && <AlarmClock size={13} color={c.accent} />}
       <Text style={[styles.caption, { color: snoozed ? c.accent : c.muted }]}>{time}</Text>
-      {repo.stargazers_count !== null && (
+      {settings.stars && repo.stargazers_count !== null && (
         <View style={[styles.row, { gap: 3 }]}>
           <Star color={c.muted} size={13} />
           <Text style={[styles.caption, { color: c.muted }]}>
@@ -361,7 +370,12 @@ function reportSyncError(error: Error | null, lastError: string | null | undefin
   if (message) Alert.alert("Couldn’t sync", message)
 }
 
-function releaseTime(published: string, snoozed: string | null | false) {
+function releaseTime(
+  published: string,
+  snoozed: string | null | false,
+  dates: "relative" | "absolute"
+) {
+  if (!snoozed && dates === "relative") return formatAge(published, Date.now())
   const date = new Date(snoozed || published)
   return date.toLocaleDateString(undefined, {
     month: "short",

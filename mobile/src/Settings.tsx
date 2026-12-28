@@ -1,8 +1,12 @@
+import { useEffect } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ScrollView, Text, View } from "react-native"
-import { Bell, BellOff, CheckCheck, EyeOff, LogOut, TriangleAlert, X } from "lucide-react-native"
+import { BackHandler, ScrollView, Text, View } from "react-native"
+import { Bell, BellOff, EyeOff, LogOut, TriangleAlert, X } from "lucide-react-native"
 import type { Api, Preferences } from "./client"
-import { Screen, Failure, Group, IconButton, Option, styles, useColors } from "./ui"
+import { DisplaySettings, Toggle } from "./DisplaySettings"
+import { Channels } from "./Channels"
+import { expo } from "../app.json"
+import { Failure, Group, IconButton, Option, styles, useColors } from "./ui"
 
 export function Settings({
   api,
@@ -16,6 +20,13 @@ export function Settings({
   close: () => void
 }) {
   const c = useColors()
+  useEffect(() => {
+    const back = BackHandler.addEventListener("hardwareBackPress", () => {
+      close()
+      return true
+    })
+    return () => back.remove()
+  }, [close])
   const cache = useQueryClient()
   const prefs = useQuery({ queryKey: ["preferences"], queryFn: api.preferences, staleTime: 0 })
   const save = useMutation({
@@ -28,34 +39,37 @@ export function Settings({
   const logout = useMutation({ mutationFn: api.logout, onSuccess: exit })
   const error = prefs.error || save.error || logout.error
   return (
-    <Screen close={close} background={c.bg}>
-      <View style={styles.page}>
-        <View style={[styles.bar, { paddingLeft: 20 }]}>
-          <Text style={[styles.heading, { color: c.ink, flex: 1 }]}>Settings</Text>
-          <IconButton label="Close settings" icon={X} onPress={close} />
-        </View>
-        <ScrollView contentContainerStyle={{ padding: 18, gap: 16 }}>
-          {error && <Failure error={error} />}
-          {prefs.data && (
-            <PreferencesForm value={prefs.data} update={save.mutate} busy={save.isPending} />
-          )}
-          <Text style={[styles.label, { color: c.muted }]}>Account</Text>
-          <Group>
-            <View style={{ padding: 16, gap: 4 }}>
-              <Text style={[styles.title, { color: c.ink }]}>{username}</Text>
-              <Text style={{ color: c.muted }}>{api.origin}</Text>
-            </View>
-            <Option
-              icon={LogOut}
-              title="Sign out"
-              danger
-              disabled={logout.isPending}
-              onPress={() => logout.mutate()}
-            />
-          </Group>
-        </ScrollView>
+    <View style={styles.page}>
+      <View style={[styles.bar, { paddingLeft: 20 }]}>
+        <Text style={[styles.heading, { color: c.ink, flex: 1 }]}>Settings</Text>
+        <IconButton label="Close settings" icon={X} onPress={close} />
       </View>
-    </Screen>
+      <ScrollView contentContainerStyle={{ padding: 18, gap: 16 }}>
+        {error && <Failure error={error} />}
+        {prefs.data && (
+          <PreferencesForm value={prefs.data} update={save.mutate} busy={save.isPending} />
+        )}
+        <Channels api={api} />
+        <DisplaySettings />
+        <Text style={[styles.label, { color: c.muted }]}>Account</Text>
+        <Group>
+          <View style={{ padding: 16, gap: 4 }}>
+            <Text style={[styles.title, { color: c.ink }]}>{username}</Text>
+            <Text style={{ color: c.muted }}>{api.origin}</Text>
+          </View>
+          <Option
+            icon={LogOut}
+            title="Sign out"
+            danger
+            disabled={logout.isPending}
+            onPress={() => logout.mutate()}
+          />
+        </Group>
+        <Text style={[styles.caption, { color: c.muted, textAlign: "center" }]}>
+          Releases v{expo.version}
+        </Text>
+      </ScrollView>
+    </View>
   )
 }
 
@@ -80,15 +94,19 @@ function PreferencesForm({
     <>
       <Text style={label}>Inbox</Text>
       <Group>
-        <Option
-          icon={CheckCheck}
+        <Toggle
           title="Mark as read after viewing"
-          subtitle={
-            value.mark_read_after_viewing ? "On · When you close a release" : "Off · Mark manually"
-          }
-          selected={value.mark_read_after_viewing}
+          description="When you close a release"
+          value={value.mark_read_after_viewing}
           disabled={busy}
-          onPress={() => update({ mark_read_after_viewing: !value.mark_read_after_viewing })}
+          change={(mark_read_after_viewing) => update({ mark_read_after_viewing })}
+        />
+        <Toggle
+          title="Count on the app icon"
+          description="Sync the inbox count with supported web and desktop apps"
+          value={value.app_badge}
+          disabled={busy}
+          change={(app_badge) => update({ app_badge })}
         />
       </Group>
       <Text style={label}>Pre-releases</Text>

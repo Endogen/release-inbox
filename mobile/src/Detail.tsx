@@ -17,6 +17,8 @@ import { formatFileSize } from "../../frontend/src/lib/file-size"
 import { isSnoozed } from "./client"
 import type { Api, ReleaseAsset, ReleaseDetail, ReleaseListItem, Scope } from "./client"
 import { Actions, useAction } from "./Actions"
+import { useDisplay } from "./DisplayProvider"
+import { openingTab } from "./display"
 import { Notes } from "./Notes"
 import {
   Screen,
@@ -48,7 +50,9 @@ export function Detail({ api, entry, scope, close }: Props) {
   const repo = entry.repository
   const release = detail.data
   const [sheet, setSheet] = useState<"actions" | "versions">()
-  const [tab, setTab] = useState<Tab>("Notes")
+  const { settings } = useDisplay()
+  const combined = scope.view === "inbox" && entry.older_count > 0
+  const [tab, setTab] = useState<Tab>(() => openingTab(settings.openOn, combined))
   return (
     <Screen close={back} background={c.card}>
       <View style={styles.page}>
@@ -82,11 +86,7 @@ export function Detail({ api, entry, scope, close }: Props) {
               contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 12, gap: 16 }}
             >
               <Header release={release} versions={() => setSheet("versions")} />
-              <Tabs
-                tab={tab}
-                setTab={setTab}
-                combined={scope.view === "inbox" && entry.older_count > 0}
-              />
+              <Tabs tab={tab} setTab={setTab} combined={combined} />
               <Content api={api} release={release} tab={tab} search={scope.search} />
             </ScrollView>
             <Footer

@@ -15,12 +15,22 @@ import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-
 import { ArrowRight, Eye, EyeOff, KeyRound, Rocket, Server, UserRound } from "lucide-react-native"
 import { connect, type Api } from "./client"
 import { Button, Failure, Field, IconButton, styles, useColors } from "./ui"
+import { DisplayProvider, useDarkMode } from "./DisplayProvider"
 import { Inbox } from "./Inbox"
 
 const serverKey = "releases.server"
 type Session = { api: Api; username: string }
 
 export function App() {
+  return (
+    <DisplayProvider>
+      <SessionScreen />
+    </DisplayProvider>
+  )
+}
+
+function SessionScreen() {
+  const dark = useDarkMode()
   const [session, setSession] = useState<Session | null>()
   const expire = useCallback(
     (api: Api) => setSession((current) => (current?.api === api ? null : current)),
@@ -35,7 +45,7 @@ export function App() {
   }, [])
   return (
     <SafeAreaProvider style={{ backgroundColor: c.bg }}>
-      <StatusBar style="auto" />
+      <StatusBar style={dark ? "light" : "dark"} />
       <SafeAreaView style={{ flex: 1 }}>
         {session ? (
           <Connected session={session} exit={() => setSession(null)} />

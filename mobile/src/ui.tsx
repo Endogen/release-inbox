@@ -10,13 +10,13 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useColorScheme,
   View,
   type TextInputProps,
   type ViewStyle,
 } from "react-native"
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context"
 import { AlertCircle, ChevronRight, X, type LucideIcon } from "lucide-react-native"
+import { useDarkMode } from "./DisplayProvider"
 import { webLink, type Repository } from "./client"
 
 const light = {
@@ -46,7 +46,7 @@ const dark: typeof light = {
   warm: "#492918",
 }
 
-export const useColors = () => (useColorScheme() === "dark" ? dark : light)
+export const useColors = () => (useDarkMode() ? dark : light)
 
 export const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 10 },

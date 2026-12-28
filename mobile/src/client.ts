@@ -2,6 +2,8 @@ import type {
   CurrentUser,
   HideRule,
   HideRulePreview,
+  NotificationChannel,
+  NotificationTestResult,
   Preferences,
   Readme,
   ReleaseAsset,
@@ -173,6 +175,8 @@ export function connect(address: string, onExpired: () => void) {
     hide: (repo: number, pattern: string) =>
       request<HideRule>("/hide-rules", "POST", { repository_id: repo, pattern }),
     unhide: (id: number) => request<void>(`/hide-rules/${id}`, "DELETE"),
+    channels: () => request<NotificationChannel[]>("/notifications/channels"),
+    testNotifications: () => request<NotificationTestResult>("/notifications/test", "POST"),
     preferences: () => request<Preferences>("/preferences"),
     updatePreferences: (changes: Partial<Preferences>) =>
       request<Preferences>("/preferences", "PATCH", changes),
