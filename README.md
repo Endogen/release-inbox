@@ -18,7 +18,7 @@ release, and the preview shows what it will hide.
 
 ![The hide dialog with a suggested pattern and the matching releases](docs/screenshots/hide-component.png)
 
-**On a phone**, swipe an entry left to mark it as read or right to unsubscribe; a toast offers
+**In the mobile browser**, swipe an entry left to mark it as read or right to unsubscribe; a toast offers
 Undo. Releases open full screen.
 
 <p>
@@ -79,6 +79,8 @@ options apply to the device you set them on.
   relative or calendar dates, and the tab releases open on.
 - **Installable** as an app on desktop and phones, with the number of inbox entries on its
   icon. The layout adapts from phones to wide screens.
+- **[Native mobile app](mobile/README.md)** for Android and iOS. Connect to your server,
+  browse release notes and files, and triage releases from your phone.
 - **Desktop app** for Windows, macOS and Linux. It shows your server's app in a native window,
   keeps running in the system tray when you close it, can start at login and shows
   notifications natively, with buttons to mark as read, snooze or mute. See
@@ -90,6 +92,7 @@ options apply to the device you set them on.
 frontend/   React 19 + TypeScript + Vite, shadcn/ui (Radix, Tailwind CSS v4), TanStack Query
 backend/    FastAPI, SQLAlchemy 2 (async) on SQLite, Alembic, httpx, pywebpush, Anthropic SDK
 deploy/     systemd units (service and daily backup), nginx site and environment template
+mobile/     React Native + Expo, shared Android and iOS app
 desktop/    Tauri 2 desktop app (Rust): native window, tray and notifications around the web app
 website/    Project website (Next.js 16, shadcn/ui), exported statically to GitHub Pages
 ```
