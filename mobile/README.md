@@ -7,16 +7,22 @@ Use its origin, such as `https://releases.example.org`, and your Releases userna
 ## Using the app
 
 - Switch between Inbox, Snoozed, Read and Hidden. Search applies across views. Pull down to
-  reload from the server or tap the sync icon to request a GitHub poll.
+  reload from the server or tap the sync icon to request a GitHub poll. Tap the active tab
+  again to scroll to the top.
+- In Inbox and Snoozed, swipe left to mark an entry and its older matches as read. Swipe
+  right to review an unsubscribe confirmation. Canceling leaves the subscription intact.
 - Open a release to read the notes, see combined changes, browse files or view the README.
   Tap the version tag for release history. Links and downloads open in the system browser.
   On servers configured for Claude, tap the summary button to request a summary.
 - Long-press an entry or use its menu to mark it read, snooze it, mute a repository, manage
   hide rules or unsubscribe. Read and snooze apply to the entry and its older matches in the
   current search. Selecting a different version from history acts on that version alone.
-- Settings change the same inbox and notification preferences as the web app. Mobile refreshes
-  while in use. For background alerts, use an existing server channel such as ntfy or Telegram.
-  This client does not register with Apple or Google push services.
+- Settings sync inbox preferences, including the badge preference for supported web and desktop
+  apps. You can check delivery channels and send a test to all configured channels. For background
+  alerts, use an existing server channel such as ntfy or Telegram. This client does not register
+  with Apple or Google push services.
+- Theme, star counts, row density, date format and the opening tab are saved on this device.
+  Choose What’s new to open combined changes when available. Other entries open on Notes.
 
 The app keeps the server address in Expo SecureStore. The native networking stack manages the
 server's session cookie. The app checks for a valid session on launch and never saves the
@@ -25,7 +31,7 @@ password. Use **Settings → Sign out** before switching servers.
 ## Development
 
 Use Node.js 24 and npm. Run these commands from `mobile/` inside the repository.
-Metro also reads shared API types, snooze presets and file-size formatting from `../frontend/src`.
+Metro reads shared types, display preferences and formatting helpers from `../frontend/src`.
 The web app needs no separate install or build.
 
 ```sh
@@ -40,6 +46,9 @@ uses the iOS deployment target in `scripts/ios.xcconfig` for the generated pods 
 After changing native dependencies or app configuration, regenerate the native projects with
 `npx expo prebuild --clean --no-install`. This replaces the generated Android and iOS directories.
 Keep native configuration in `app.json` or Expo config plugins.
+
+Android uses a local Expo module in `modules/inbox-navigation` for the Material 3 navigation
+bar. Use a native build for Android development. Expo Go does not include this module.
 
 ## Standalone previews
 
