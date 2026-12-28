@@ -1,6 +1,6 @@
 [package]
 name = "ghr-desktop"
-version = "0.8.1"
+version = "0.8.2"
 description = "Desktop app for the GitHub release inbox"
 authors = ["Endogen"]
 edition = "2024"
