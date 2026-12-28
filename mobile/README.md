@@ -12,6 +12,9 @@ Use its origin, such as `https://releases.example.org`, and your Releases userna
 - In Inbox and Snoozed, swipe left to mark an entry and its older matches as read. Swipe
   right to review an unsubscribe confirmation. Completed actions slide the entry off that
   edge and close the gap. A short swipe, cancellation or failed request restores the entry.
+- After you mark an entry as read, snooze it, mute its repository or unsubscribe, a bar offers
+  Undo for six seconds. Read and unsubscribe are sent to the server once that time is over, or
+  as soon as you leave the app or sign out.
 - Open a release to read the notes, see combined changes, browse files or view the README.
   Tap the version tag for release history. Links and downloads open in the system browser.
   On servers configured for Claude, tap the summary button to request a summary.

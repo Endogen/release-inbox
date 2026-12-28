@@ -11,7 +11,13 @@ import {
   TextInput,
   View,
 } from "react-native"
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+} from "@tanstack/react-query"
 import {
   AlarmClock,
   BellOff,
@@ -23,7 +29,7 @@ import {
   Settings2,
   Star,
 } from "lucide-react-native"
-import type { Api, ReleaseListItem, Scope, View as Folder } from "./client"
+import type { Api, ReleaseListItem, ReleasePage, Scope, View as Folder, ViewCounts } from "./client"
 import { mergePages } from "./client"
 import { Avatar, Chip, Failure, IconButton, styles, useColors } from "./ui"
 import { Detail } from "./Detail"
@@ -34,6 +40,7 @@ import { formatAge } from "../../frontend/src/lib/time"
 import { useDisplay } from "./DisplayProvider"
 import { SwipeRow } from "./SwipeRow"
 import { FadeIn, ScrollEdges, useScrollEdges } from "./motion"
+import { UndoBar, usePendingRepositories } from "./undo"
 
 function Row({
   item,
@@ -145,7 +152,10 @@ function Entries({
   const [menu, setMenu] = useState<ReleaseListItem>()
   const { query, refreshing, refresh, loadMore, retry } = useEntries(api, scope)
   const { edges, listProps } = useScrollEdges()
-  const items = mergePages(query.data?.pages ?? [])
+  const pending = usePendingRepositories(scope.view)
+  const items = mergePages(query.data?.pages ?? []).filter(
+    (item) => !pending.has(item.repository.id)
+  )
   const failure = query.error ? (
     <View style={{ paddingHorizontal: 18 }}>
       <Failure error={query.error} retry={retry} />
@@ -167,7 +177,7 @@ function Entries({
               <RefreshControl refreshing={refreshing} tintColor={c.accent} onRefresh={refresh} />
             }
             renderItem={({ item }) => (
-              <SwipeRow api={api} scope={scope} item={item}>
+              <SwipeRow scope={scope} item={item}>
                 <Row
                   view={scope.view}
                   item={item}
@@ -179,7 +189,9 @@ function Entries({
             onEndReachedThreshold={0.4}
             onEndReached={loadMore}
             ListHeaderComponent={query.isFetchNextPageError ? null : failure}
-            ListEmptyComponent={<Empty scope={scope} status={query.status} />}
+            ListEmptyComponent={
+              <Empty scope={scope} status={query.hasNextPage ? "pending" : query.status} />
+            }
             ListFooterComponent={
               query.isFetchingNextPage ? (
                 <ActivityIndicator color={c.accent} style={{ padding: 20 }} />
@@ -223,6 +235,7 @@ export function Inbox({ api, username, exit }: { api: Api; username: string; exi
     queryFn: ({ signal }) => api.counts(search, signal),
     refetchInterval: 60000,
   })
+  const viewCounts = useViewCounts(counts.data, { view, search })
   const sync = useSync(api)
   const title = folders.find((folder) => folder.id === view)?.title
   return (
@@ -230,7 +243,7 @@ export function Inbox({ api, username, exit }: { api: Api; username: string; exi
       <View style={[styles.page, settings && { display: "none" }]}>
         <View style={[styles.bar, { paddingLeft: 18, paddingTop: 10 }]}>
           <Text style={[styles.heading, { color: c.ink, fontSize: 32 }]}>{title}</Text>
-          {counts.data && <Chip text={String(counts.data[view])} />}
+          {viewCounts && <Chip text={String(viewCounts[view])} />}
           <View style={{ flex: 1 }} />
           <IconButton
             icon={RefreshCw}
@@ -272,10 +285,13 @@ export function Inbox({ api, username, exit }: { api: Api; username: string; exi
             <IconButton icon={CircleX} label="Clear search" onPress={() => setText("")} />
           )}
         </View>
-        <Entries list={list} key={view + ":" + search} scope={{ view, search }} api={api} />
+        <View style={{ flex: 1 }}>
+          <Entries list={list} key={view + ":" + search} scope={{ view, search }} api={api} />
+          <UndoBar />
+        </View>
         <Navigation
           view={view}
-          counts={counts.data}
+          counts={viewCounts}
           select={(next) => {
             if (next === view) list.current?.scrollToOffset({ offset: 0 })
             else setView(next)
@@ -371,6 +387,16 @@ function useEntries(api: Api, scope: Scope) {
   }
   const retry = () => (query.isFetchNextPageError ? query.fetchNextPage() : refresh())
   return { query, refreshing, refresh, loadMore, retry }
+}
+
+/** Leaves out entries that wait for undo, like the list does. */
+function useViewCounts(counts: ViewCounts | undefined, scope: Scope) {
+  const cache = useQueryClient()
+  const pending = usePendingRepositories(scope.view)
+  if (!counts || !pending.size) return counts
+  const list = cache.getQueryData<InfiniteData<ReleasePage>>(["releases", "list", scope])
+  const waiting = mergePages(list?.pages ?? []).filter((item) => pending.has(item.repository.id))
+  return { ...counts, [scope.view]: Math.max(0, counts[scope.view] - waiting.length) }
 }
 
 function reportSyncError(error: Error | null, lastError: string | null | undefined) {

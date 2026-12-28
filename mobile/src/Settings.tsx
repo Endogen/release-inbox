@@ -6,6 +6,7 @@ import type { Api, Preferences } from "./client"
 import { DisplaySettings, Toggle } from "./DisplaySettings"
 import { signOut } from "./session"
 import { Channels } from "./Channels"
+import { useUndo } from "./undo"
 import { expo } from "../app.json"
 import { Failure, Group, IconButton, Option, styles, useColors } from "./ui"
 
@@ -29,6 +30,7 @@ export function Settings({
     return () => back.remove()
   }, [close])
   const cache = useQueryClient()
+  const { queue } = useUndo()
   const prefs = useQuery({ queryKey: ["preferences"], queryFn: api.preferences, staleTime: 0 })
   const save = useMutation({
     mutationFn: api.updatePreferences,
@@ -37,7 +39,14 @@ export function Settings({
       void cache.invalidateQueries({ queryKey: ["releases"] })
     },
   })
-  const logout = useMutation({ mutationFn: () => signOut(api), onSuccess: exit })
+  const logout = useMutation({
+    mutationFn: async () => {
+      // Actions waiting for undo need the session.
+      await queue.flush()
+      await signOut(api)
+    },
+    onSuccess: exit,
+  })
   const error = prefs.error || save.error || logout.error
   return (
     <View style={styles.page}>

@@ -17,6 +17,7 @@ import { Button, Failure, Field, IconButton, styles, useColors } from "./ui"
 import { DisplayProvider, useDarkMode } from "./DisplayProvider"
 import { rememberLogin, savedServer } from "./session"
 import { Inbox } from "./Inbox"
+import { UndoProvider } from "./undo"
 
 type Session = { api: Api; username: string }
 
@@ -63,7 +64,9 @@ function Connected({ session, exit }: { session: Session; exit: () => void }) {
   )
   return (
     <QueryClientProvider client={client}>
-      <Inbox {...session} exit={exit} />
+      <UndoProvider api={session.api}>
+        <Inbox {...session} exit={exit} />
+      </UndoProvider>
     </QueryClientProvider>
   )
 }

@@ -17,10 +17,12 @@ import { formatFileSize } from "../../frontend/src/lib/file-size"
 import { isSnoozed } from "./client"
 import type { Api, ReleaseAsset, ReleaseDetail, ReleaseListItem, Scope } from "./client"
 import { Actions, useAction } from "./Actions"
+import { readLater } from "./deferred"
 import { useDisplay } from "./DisplayProvider"
 import { openingTab } from "./display"
 import { FadeIn } from "./motion"
 import { Notes } from "./Notes"
+import { UndoBar, useUndo } from "./undo"
 import {
   Screen,
   Avatar,
@@ -52,6 +54,7 @@ export function Detail({ api, entry, scope, close }: Props) {
   const release = detail.data
   const [sheet, setSheet] = useState<"actions" | "versions">()
   const { settings } = useDisplay()
+  const { queue } = useUndo()
   const combined = scope.view === "inbox" && entry.older_count > 0
   const [tab, setTab] = useState<Tab>(() => openingTab(settings.openOn, combined))
   return (
@@ -82,23 +85,29 @@ export function Detail({ api, entry, scope, close }: Props) {
         )}
         {release && (
           <>
-            <ScrollView
-              key={id + tab}
-              contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 12, gap: 16 }}
-            >
-              <Header release={release} versions={() => setSheet("versions")} />
-              <Tabs tab={tab} setTab={setTab} combined={combined} />
-              <Content api={api} release={release} tab={tab} search={scope.search} />
-            </ScrollView>
+            <View style={{ flex: 1 }}>
+              <ScrollView
+                key={id + tab}
+                contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 12, gap: 16 }}
+              >
+                <Header release={release} versions={() => setSheet("versions")} />
+                <Tabs tab={tab} setTab={setTab} combined={combined} />
+                <Content api={api} release={release} tab={tab} search={scope.search} />
+              </ScrollView>
+              <UndoBar />
+            </View>
             <Footer
               release={release}
               older={older}
               busy={action.isPending}
-              toggle={() =>
-                action.mutate(() => (release.read_at ? api.markUnread(id) : api.read(id, group)), {
-                  onSuccess: close,
-                })
-              }
+              toggle={() => {
+                if (release.read_at) {
+                  action.mutate(() => api.markUnread(id), { onSuccess: close })
+                  return
+                }
+                queue.schedule(readLater(release, group, older))
+                close()
+              }}
             />
             {sheet === "actions" && (
               <Actions

@@ -1,15 +1,16 @@
 import { useMemo, useRef, useState, type ReactNode } from "react"
 import { Animated, PanResponder, StyleSheet, Text, View } from "react-native"
 import { CheckCheck, Unplug } from "lucide-react-native"
-import { confirmUnsubscribe, useAction } from "./Actions"
-import type { Api, ReleaseListItem, Scope } from "./client"
-import { dismissSwipe, swipeAction, wantsSwipe } from "./swipe"
+import { confirmUnsubscribe } from "./Actions"
+import type { ReleaseListItem, Scope } from "./client"
+import { readLater, unsubscribeLater } from "./deferred"
+import { swipeAction, wantsSwipe } from "./swipe"
 import { useColors } from "./ui"
+import { useUndo } from "./undo"
 
 interface Props {
   item: ReleaseListItem
   scope: Scope
-  api: Api
   children: ReactNode
 }
 
@@ -19,9 +20,10 @@ export function SwipeRow(props: Props) {
   return <Swipeable key={props.item.id} {...props} />
 }
 
-function Swipeable({ children, item, scope, api }: Props) {
+function Swipeable({ children, item, scope }: Props) {
   const c = useColors()
-  const { mutate, isPending } = useAction()
+  const { queue } = useUndo()
+  const [leaving, setLeaving] = useState(false)
   const width = useRef(0)
   const height = useRef(0)
   const [collapse, setCollapse] = useState<Animated.Value>()
@@ -37,26 +39,23 @@ function Swipeable({ children, item, scope, api }: Props) {
         overshootClamping: true,
       }).start()
     }
-    function commit(action: "read" | "confirm") {
-      const write =
-        action === "read" ? () => api.read(item.id, scope) : () => api.unsubscribe(repo.id)
-      mutate(
-        async () => {
-          await dismissSwipe(
-            action,
-            width.current,
-            (target) => animate(offset, target, 180, true),
-            write
-          )
-          const remaining = new Animated.Value(height.current)
-          setCollapse(remaining)
-          await animate(remaining, 0, 130, false)
-        },
-        { onError: reset }
+    async function commit(action: "read" | "confirm") {
+      setLeaving(true)
+      await animate(offset, action === "read" ? -width.current : width.current, 180, true)
+      const remaining = new Animated.Value(height.current)
+      setCollapse(remaining)
+      await animate(remaining, 0, 130, false)
+      const scheduled = queue.schedule(
+        action === "read" ? readLater(item, scope, item.older_count) : unsubscribeLater(repo, scope)
       )
+      // The list drops the row while the action waits, unless it was already waiting.
+      if (scheduled) return
+      offset.setValue(0)
+      setCollapse(undefined)
+      setLeaving(false)
     }
     return PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, { dx, dy }) => !isPending && wantsSwipe(dx, dy),
+      onMoveShouldSetPanResponderCapture: (_, { dx, dy }) => !leaving && wantsSwipe(dx, dy),
       onPanResponderGrant: () => offset.stopAnimation(),
       onPanResponderMove: (_, { dx }) => {
         const left = dx < 0
@@ -68,15 +67,15 @@ function Swipeable({ children, item, scope, api }: Props) {
       onPanResponderRelease: (_, { dx }) => {
         const action = swipeAction(dx, width.current, canUnsubscribe)
         if (!action) return reset()
-        if (action === "confirm") return confirmUnsubscribe(repo, () => commit(action), reset)
-        commit(action)
+        if (action === "confirm") return confirmUnsubscribe(repo, () => void commit(action), reset)
+        void commit(action)
       },
     })
-  }, [api, canUnsubscribe, isPending, item.id, mutate, offset, repo, scope])
+  }, [canUnsubscribe, item, leaving, offset, queue, repo, scope])
 
   return (
     <Animated.View
-      pointerEvents={isPending ? "none" : "auto"}
+      pointerEvents={leaving ? "none" : "auto"}
       style={{ overflow: "hidden", height: collapse }}
       onLayout={(e) => {
         width.current = e.nativeEvent.layout.width

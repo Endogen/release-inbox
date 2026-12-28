@@ -95,6 +95,12 @@ function selectedGroup(scope: Scope | null) {
   return scope ? { view: scope.view, search: scope.search || null } : { view: null, search: null }
 }
 
+/** Marks a release as read, with the older releases its entry stands for in ``scope``. */
+export function readRequest(id: number, scope: Scope | null) {
+  const { view, search } = selectedGroup(scope)
+  return { path: `/releases/${id}/read`, body: { include_older_in: view, search } }
+}
+
 function transport(origin: string, onExpired: () => void) {
   return async function request<T>(
     path: string,
@@ -135,8 +141,11 @@ export function connect(address: string, onExpired: () => void) {
     return data
   }
 
+  const post = (path: string, body?: unknown) => request<void>(path, "POST", body)
+
   return {
     origin,
+    post,
     login: (username: string, password: string) => user("/auth/login", { username, password }),
     me: () => user("/auth/me"),
     logout: () => request<void>("/auth/logout", "POST"),
@@ -154,8 +163,8 @@ export function connect(address: string, onExpired: () => void) {
       request<ReleaseDetail[]>(`/repositories/${repo}/unread?q=${encodeURIComponent(q)}`),
     readme: (repo: number) => request<Readme>(`/repositories/${repo}/readme`),
     read: (id: number, scope: Scope | null) => {
-      const { view, search } = selectedGroup(scope)
-      return request<void>(`/releases/${id}/read`, "POST", { include_older_in: view, search })
+      const { path, body } = readRequest(id, scope)
+      return post(path, body)
     },
     markUnread: (id: number) => request<void>(`/releases/${id}/unread`, "POST"),
     snooze: (id: number, until: Date, scope: Scope | null) =>
@@ -167,7 +176,6 @@ export function connect(address: string, onExpired: () => void) {
       request<void>(`/releases/${id}/snooze?include_group=${includeGroup}`, "DELETE"),
     mute: (repo: number, enabled: boolean) =>
       request<Repository>(`/repositories/${repo}/notifications`, "PUT", { enabled: !enabled }),
-    unsubscribe: (repo: number) => request<void>(`/repositories/${repo}/unsubscribe`, "POST"),
     preview: (repo: number, pattern: string) =>
       request<HideRulePreview>(
         `/hide-rules/preview?repository_id=${repo}&pattern=${encodeURIComponent(pattern)}`

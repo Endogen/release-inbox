@@ -19,6 +19,8 @@ import { snoozeOptions } from "../../frontend/src/features/releases/snooze-times
 import { isSnoozed } from "./client"
 import type { Api, Release, ReleaseDetail, Repository, Scope } from "./client"
 import { Button, Failure, Field, openLink, Option, Sheet, useColors } from "./ui"
+import { readLater, unsubscribeLater } from "./deferred"
+import { useUndo } from "./undo"
 
 interface Props {
   api: Api
@@ -58,6 +60,7 @@ export function confirmUnsubscribe(repo: Repository, confirm: () => void, cancel
 export function Actions({ api, release, scope, older, close, onMove }: Props) {
   const [panel, setPanel] = useState<"actions" | "snooze" | "hide">("actions")
   const action = useAction()
+  const { queue, offer } = useUndo()
   const { repository: repo, id } = release
   const detail = useQuery({
     queryKey: ["releases", "detail", id],
@@ -78,7 +81,22 @@ export function Actions({ api, release, scope, older, close, onMove }: Props) {
             title={label}
             subtitle={until.toLocaleString()}
             disabled={action.isPending}
-            onPress={() => run(() => api.snooze(id, until, scope))}
+            onPress={() =>
+              run(
+                () => api.snooze(id, until, scope),
+                () => {
+                  onMove()
+                  offer(
+                    {
+                      id: `snooze-${id}`,
+                      message: `Snoozed until ${until.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`,
+                      detail: repo.full_name,
+                    },
+                    () => api.unsnooze(id, scope !== null)
+                  )
+                }
+              )
+            }
           />
         ))}
       </Sheet>
@@ -103,11 +121,30 @@ export function Actions({ api, release, scope, older, close, onMove }: Props) {
           scope={scope}
           older={older}
           run={run}
+          markRead={() => {
+            queue.schedule(readLater(release, scope, older))
+            onMove()
+          }}
           snooze={() => setPanel("snooze")}
         />
         <Mute
           muted={Boolean(repo.notifications_muted_at)}
-          toggle={(muted) => run(() => api.mute(repo.id, muted), close)}
+          toggle={(muted) =>
+            run(
+              () => api.mute(repo.id, muted),
+              () => {
+                close()
+                offer(
+                  {
+                    id: `mute-${repo.id}`,
+                    message: muted ? "Repository muted" : "Repository unmuted",
+                    detail: repo.full_name,
+                  },
+                  () => api.mute(repo.id, !muted)
+                )
+              }
+            )
+          }
         />
         {release.is_hidden ? (
           <ShowAgain
@@ -131,7 +168,12 @@ export function Actions({ api, release, scope, older, close, onMove }: Props) {
             danger
             icon={Unplug}
             title="Unsubscribe"
-            onPress={() => confirmUnsubscribe(repo, () => run(() => api.unsubscribe(repo.id)))}
+            onPress={() =>
+              confirmUnsubscribe(repo, () => {
+                queue.schedule(unsubscribeLater(repo, scope))
+                onMove()
+              })
+            }
           />
         )}
       </View>
@@ -220,9 +262,11 @@ function Triage({
   scope,
   older,
   run,
+  markRead,
   snooze,
 }: Pick<Props, "api" | "release" | "scope" | "older"> & {
   run: (request: () => Promise<unknown>) => void
+  markRead: () => void
   snooze: () => void
 }) {
   const { id } = release
@@ -238,12 +282,7 @@ function Triage({
           onPress={() => run(() => api.markUnread(id))}
         />
       ) : (
-        <Option
-          icon={CheckCheck}
-          title="Mark as read"
-          subtitle={group}
-          onPress={() => run(() => api.read(id, scope))}
-        />
+        <Option icon={CheckCheck} title="Mark as read" subtitle={group} onPress={markRead} />
       )}
       {!release.is_hidden &&
         !release.read_at &&
