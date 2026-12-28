@@ -26,6 +26,7 @@ async def github() -> AsyncIterator[GitHubClient]:
             30,
         ),
         (Response(429, json={"message": "too many"}), 60),
+        (Response(429, json=["too many"], headers={"Retry-After": "75"}), 75),
         (Response(403, json={"message": "API rate limit exceeded"}), 60),
         (Response(403, json={"message": "Resource protected by SAML enforcement"}), None),
         (Response(500, json={"message": "server error"}, headers={"Retry-After": "30"}), None),

@@ -109,13 +109,19 @@ class TestFailingReleases:
         assert result.error is None
         assert await stored_release_ids(container) == {1}
 
-    async def test_inaccessible_release_does_not_block_the_sync(
-        self, container: Container, github_api: respx.MockRouter
+    @pytest.mark.parametrize(
+        "response",
+        [
+            Response(403, json={"message": "Resource protected by SAML enforcement"}),
+            Response(403, json=["Access denied"]),
+            Response(200, text="invalid JSON"),
+        ],
+    )
+    async def test_unavailable_release_does_not_block_the_sync(
+        self, container: Container, github_api: respx.MockRouter, response: Response
     ) -> None:
         mock_github(github_api, [FIRST, SECOND])
-        github_api.get(SECOND.api_url).mock(
-            return_value=Response(403, json={"message": "Resource protected by SAML enforcement"})
-        )
+        github_api.get(SECOND.api_url).mock(return_value=response)
 
         result = await container.sync.sync()
 

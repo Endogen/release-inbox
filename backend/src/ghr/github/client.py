@@ -168,7 +168,7 @@ class GitHubClient:
         if not isinstance(response, httpx.Response):
             return response
         return FetchedRelease(
-            GitHubRelease.model_validate(response.json()), response.headers.get("ETag")
+            GitHubRelease.model_validate_json(response.content), response.headers.get("ETag")
         )
 
     async def mark_thread_read(self, thread_id: str) -> None:
@@ -313,9 +313,14 @@ def _raise_for_status(response: httpx.Response) -> None:
     if response.is_success:
         return
     try:
-        message = str(response.json().get("message", response.text))
+        payload = response.json()
     except ValueError:
-        message = response.text
+        payload = None
+    message = (
+        str(payload["message"])
+        if isinstance(payload, dict) and "message" in payload
+        else response.text
+    )
     raise GitHubError(
         f"GitHub API error {response.status_code}: {message}",
         status_code=response.status_code,
