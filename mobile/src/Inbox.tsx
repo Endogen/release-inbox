@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react"
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react"
 import {
   ActivityIndicator,
   Alert,
@@ -254,7 +254,9 @@ export function Inbox({ api, username, exit }: { api: Api; username: string; exi
     queryFn: ({ signal }) => api.counts(search, signal),
     refetchInterval: 60000,
   })
-  const viewCounts = useViewCounts(counts.data, { view, search })
+  // A new object on every render would interrupt a swipe.
+  const scope = useMemo(() => ({ view, search }), [view, search])
+  const viewCounts = useViewCounts(counts.data, scope)
   const sync = useSync(api)
   const title = folders.find((folder) => folder.id === view)?.title
   return (
@@ -305,7 +307,7 @@ export function Inbox({ api, username, exit }: { api: Api; username: string; exi
           )}
         </View>
         <View style={{ flex: 1 }}>
-          <Entries list={list} key={view + ":" + search} scope={{ view, search }} api={api} />
+          <Entries list={list} key={view + ":" + search} scope={scope} api={api} />
           <UpdateBar />
           <UndoBar />
         </View>
@@ -401,10 +403,15 @@ function useEntries(api: Api, scope: Scope) {
       setRefreshing(false)
     }
   }
-  const loadMore = () => {
-    if (query.hasNextPage && !query.isFetching && !query.isFetchNextPageError)
-      void query.fetchNextPage()
-  }
+  // The list reports its end only once, so this waits for a refresh that is under way.
+  const [atEnd, setAtEnd] = useState(false)
+  const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = query
+  useEffect(() => {
+    if (!atEnd || isFetching) return
+    setAtEnd(false)
+    if (hasNextPage && !isFetchNextPageError) void fetchNextPage()
+  }, [atEnd, fetchNextPage, hasNextPage, isFetchNextPageError, isFetching])
+  const loadMore = () => setAtEnd(true)
   const retry = () => (query.isFetchNextPageError ? query.fetchNextPage() : refresh())
   return { query, refreshing, refresh, loadMore, retry }
 }
