@@ -473,14 +473,17 @@ function useDetail({ api, entry, scope, close }: Props) {
   const release = detail.data
   const group = id === entry.id ? scope : null
   const older = group ? entry.older_count : 0
+  // Browsing other versions doesn't change that the entry was viewed.
+  const [viewed, setViewed] = useState<ReleaseDetail>()
+  if (release?.id === entry.id && release !== viewed) setViewed(release)
   function back() {
     if (action.isPending) return
     // An action on this repository that can still be undone decides what happens to the entry.
     const waiting = queue
       .getSnapshot()
       .some(({ repositoryId }) => repositoryId === entry.repository.id)
-    if (prefs.data?.mark_read_after_viewing && !waiting && shouldMarkRead(release, group)) {
-      action.mutate(() => api.read(id, group))
+    if (prefs.data?.mark_read_after_viewing && !waiting && shouldMarkRead(viewed, scope)) {
+      action.mutate(() => api.read(entry.id, scope))
     }
     close()
   }

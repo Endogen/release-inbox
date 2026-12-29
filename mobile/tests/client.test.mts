@@ -90,6 +90,23 @@ test("tells an expired session from a server that can’t be reached", async (t)
   assert.equal(hasStatus(await failure(), 401), false)
 })
 
+test("an answer that stops halfway counts as an unreachable server", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] })
+  const reading = Promise.withResolvers<void>()
+  t.mock.method(globalThis, "fetch", async (_url: string, { signal }: RequestInit) => {
+    const pull = (controller: ReadableStreamDefaultController) => {
+      signal!.addEventListener("abort", () => controller.error(signal!.reason))
+      reading.resolve()
+    }
+    return new Response(new ReadableStream({ pull }))
+  })
+  const answer = connect(host, () => {}).preferences()
+  const rejected = assert.rejects(answer, /Couldn’t reach the server/)
+  await reading.promise
+  t.mock.timers.tick(25000)
+  await rejected
+})
+
 test("deduplicates repositories when a live update shifts page offsets", () => {
   const row = (id: number) => ({ id, repository: { id } })
   const items = mergePages([{ items: [row(4), row(3)] }, { items: [row(3), row(2)] }])

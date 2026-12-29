@@ -4,6 +4,7 @@ import {
   Alert,
   Image,
   Keyboard,
+  KeyboardAvoidingView,
   Linking,
   Modal,
   Platform,
@@ -16,7 +17,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from "react-native"
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context"
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { AlertCircle, ChevronRight, X, type LucideIcon } from "lucide-react-native"
 import { useDarkMode } from "./DisplayProvider"
 import { webLink, type Repository } from "./client"
@@ -263,7 +264,7 @@ export function Option({
 
 /**
  * Space the Android keyboard takes above the bottom safe area. Edge-to-edge windows aren't
- * resized for it. Always 0 on iOS, where the scroll views adjust themselves.
+ * resized for it. Always 0 on iOS, where views can avoid it themselves.
  */
 export function useKeyboardHeight() {
   const [height, setHeight] = useState(0)
@@ -308,10 +309,14 @@ export function Sheet({
 }) {
   const c = useColors()
   const keyboard = useKeyboardHeight()
+  // The iOS keyboard covers the bottom safe area, which the sheet keeps free itself.
+  const { bottom } = useSafeAreaInsets()
   return (
     <Modal transparent animationType="fade" onRequestClose={close}>
       <SafeAreaProvider>
-        <View
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          keyboardVerticalOffset={-bottom}
           style={{
             flex: 1,
             justifyContent: "flex-end",
@@ -346,12 +351,10 @@ export function Sheet({
                 </Text>
                 <IconButton icon={X} label="Close" onPress={close} />
               </View>
-              <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-                {children}
-              </ScrollView>
+              <ScrollView keyboardShouldPersistTaps="handled">{children}</ScrollView>
             </SafeAreaView>
           </SlideUp>
-        </View>
+        </KeyboardAvoidingView>
       </SafeAreaProvider>
     </Modal>
   )

@@ -44,7 +44,7 @@ import { Detail } from "./Detail"
 import { Actions } from "./Actions"
 import { Navigation, folders } from "./Navigation"
 import { Settings } from "./Settings"
-import { formatAge } from "../../frontend/src/lib/time"
+import { formatAge, formatDate } from "../../frontend/src/lib/time"
 import { useDisplay } from "./DisplayProvider"
 import { SwipeRow } from "./SwipeRow"
 import { FadeIn, ScrollEdges, useScrollEdges } from "./motion"
@@ -460,11 +460,11 @@ function releaseTime(
   snoozed: string | null | false,
   dates: "relative" | "absolute"
 ) {
-  if (!snoozed && dates === "relative") return formatAge(published, Date.now())
-  const date = new Date(snoozed || published)
-  return date.toLocaleDateString(undefined, {
+  if (!snoozed) return (dates === "relative" ? formatAge : formatDate)(published, Date.now())
+  return new Date(snoozed).toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
-    ...(snoozed ? { hour: "numeric", minute: "2-digit" } : {}),
+    hour: "numeric",
+    minute: "2-digit",
   })
 }

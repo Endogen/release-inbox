@@ -70,6 +70,8 @@ export function hasStatus(error: unknown, status: number) {
   return error instanceof RequestError && error.status === status
 }
 
+const unreachable = () =>
+  new Error("Couldn’t reach the server. Check your connection and server address.")
 const invalidServer = () => new Error("Unexpected response. Check your Releases server address.")
 
 async function responseData(response: Response) {
@@ -135,10 +137,13 @@ function transport(origin: string, onExpired: () => void) {
         headers: { Accept: "application/json", "Content-Type": "application/json" },
         body: JSON.stringify(body),
       }).catch(() => {
-        throw new Error("Couldn’t reach the server. Check your connection and server address.")
+        throw unreachable()
       })
       if (response.status === 401 && path !== "/auth/login") onExpired()
-      return await responseData(response)
+      return await responseData(response).catch((error) => {
+        // Too slow: the answer started to arrive, but didn't end in time.
+        throw controller.signal.aborted ? unreachable() : error
+      })
     } finally {
       clearTimeout(timer)
       signal?.removeEventListener("abort", abort)
