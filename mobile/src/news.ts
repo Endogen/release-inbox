@@ -1,4 +1,11 @@
-import type { Api, Preferences, Release, ReleaseListItem } from "./client"
+import {
+  hasStatus,
+  isSnoozed,
+  type Api,
+  type Preferences,
+  type Release,
+  type ReleaseListItem,
+} from "./client.ts"
 
 const DAY = 24 * 60 * 60 * 1000
 const MAX_NAMES = 3
@@ -71,24 +78,51 @@ function isNew(memory: Memory, release: Release) {
   return newer > 0 || (newer === 0 && known.prerelease && !release.prerelease)
 }
 
-/** Adds what the user has seen in the inbox. */
-export function remember(memory: Memory | null, inbox: Release[], now: Date): Memory {
+/** Adds what the user has seen. An entry in the inbox needs no reminder any more. */
+export function remember(memory: Memory | null, seen: Release[], now: Date): Memory {
   const repositories = { ...memory?.repositories }
-  for (const { repository, published_at: publishedAt, prerelease } of inbox) {
+  const snoozed = { ...memory?.snoozed }
+  for (const { id, repository, published_at: publishedAt, prerelease } of seen) {
+    delete snoozed[id]
     const known = repositories[repository.id]
     if (known && Date.parse(known.publishedAt) > Date.parse(publishedAt)) continue
     repositories[repository.id] = { publishedAt, prerelease }
   }
-  return {
-    since: memory?.since ?? now.toISOString(),
-    repositories,
-    snoozed: memory?.snoozed ?? {},
+  return { since: memory?.since ?? now.toISOString(), repositories, snoozed }
+}
+
+export function rememberSnoozed(memory: Memory, snoozed: Memory["snoozed"]): Memory {
+  return { ...memory, snoozed }
+}
+
+const isDue = (until: string, now: Date) => Date.parse(until) <= now.getTime()
+
+/** The release, or null if it was deleted. */
+async function find(api: Api, id: string) {
+  try {
+    return await api.detail(Number(id))
+  } catch (error) {
+    if (hasStatus(error, 404)) return null
+    throw error
   }
 }
 
-export function rememberSnoozed(memory: Memory, snoozed: Release[]): Memory {
-  const entries = snoozed.flatMap(({ id, snoozed_until: until }) => (until ? [[id, until]] : []))
-  return { ...memory, snoozed: Object.fromEntries(entries) }
+/**
+ * When snoozed releases come back: the ones in the Snoozed folder, and known ones it doesn't
+ * list, because it only shows the newest release of each repository. Those that are due stay
+ * until the user was reminded or has seen them.
+ */
+export async function snoozedNow(api: Api, memory: Memory | null, listed: Release[], now: Date) {
+  const snoozed: Memory["snoozed"] = {}
+  for (const { id, snoozed_until: until } of listed) if (until) snoozed[id] = until
+  const missing = Object.entries(memory?.snoozed ?? {}).filter(([id]) => !(id in snoozed))
+  await Promise.all(
+    missing.map(async ([id, until]) => {
+      const current = isDue(until, now) ? until : (await find(api, id))?.snoozed_until
+      if (current) snoozed[id] = current
+    })
+  )
+  return snoozed
 }
 
 /** The same choice as the server's for its own notifications. */
@@ -158,23 +192,46 @@ async function newInEntry(api: Api, memory: Memory, entry: ReleaseListItem): Pro
   return unread.filter((release) => isNew(memory, release))
 }
 
+/** Snoozed releases that are back in the inbox: the newest one of each repository. */
+async function wokenReleases(api: Api, inbox: Release[], due: string[]) {
+  const releases = await Promise.all(
+    due.map(async (id) => {
+      const entry = inbox.find((release) => String(release.id) === id)
+      if (entry) return entry
+      const release = await find(api, id)
+      if (!release || release.read_at || release.is_hidden) return null
+      return isSnoozed(release.snoozed_until) ? null : release
+    })
+  )
+  const newest = new Map<number, Release>()
+  for (const release of releases.filter((release) => release !== null).sort(newestFirst))
+    if (!newest.has(release.repository.id)) newest.set(release.repository.id, release)
+  return [...newest.values()]
+}
+
+const newestFirst = (a: Release, b: Release) =>
+  Date.parse(b.published_at) - Date.parse(a.published_at)
+
 /** Compares the server's inbox with what is known. The first check only takes note. */
 export async function checkForAlerts(api: Api, memory: Memory | null, now: Date) {
-  const [inbox, snoozed, preferences] = await Promise.all([
+  const [inbox, listed, preferences] = await Promise.all([
     listAll(api, "inbox"),
     listAll(api, "snoozed"),
     api.preferences(),
   ])
+  const snoozed = await snoozedNow(api, memory, listed, now)
   const messages: AlertMessage[] = []
   if (memory) {
     const found = await Promise.all(inbox.map((entry) => newInEntry(api, memory, entry)))
     const fresh = found
       .flat()
       .filter((release) => wanted(release, preferences))
-      .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
-    const woken = inbox.filter(
-      ({ id }) => id in memory.snoozed && Date.parse(memory.snoozed[id]) <= now.getTime()
-    )
+      .sort(newestFirst)
+    // The server's clock decides about those it still lists as snoozed.
+    const waiting = new Set(listed.map(({ id }) => String(id)))
+    const due = Object.keys(snoozed).filter((id) => !waiting.has(id) && isDue(snoozed[id], now))
+    const woken = await wokenReleases(api, inbox, due)
+    due.forEach((id) => delete snoozed[id])
     // A reminder is enough for a release that is both.
     const reminded = new Set(woken.map(({ id }) => id))
     for (const message of [
@@ -183,5 +240,8 @@ export async function checkForAlerts(api: Api, memory: Memory | null, now: Date)
     ])
       if (message) messages.push(message)
   }
-  return { messages, memory: rememberSnoozed(remember(memory, inbox, now), snoozed) }
+  return {
+    messages,
+    memory: rememberSnoozed(remember(memory, [...inbox, ...listed], now), snoozed),
+  }
 }

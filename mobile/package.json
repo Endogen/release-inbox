@@ -4,6 +4,7 @@
   "private": true,
   "main": "index.ts",
   "scripts": {
+    "postinstall": "patch-package",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "XCODE_XCCONFIG_FILE=\"$PWD/scripts/ios.xcconfig\" expo run:ios",
@@ -34,6 +35,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
+    "patch-package": "^8.0.1",
     "typescript": "~6.0.3"
   },
   "expo": {
@@ -42,6 +44,11 @@
         "exclude": [
           "expo-background-task",
           "expo-task-manager"
+        ]
+      },
+      "android": {
+        "buildFromSource": [
+          "expo-background-task"
         ]
       }
     }

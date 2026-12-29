@@ -5,7 +5,7 @@ import { Bell, BellOff, EyeOff, LogOut, TriangleAlert, X } from "lucide-react-na
 import type { Api, Preferences } from "./client"
 import { AlertSettingsGroup } from "./Alerts"
 import { UpdateSettingsGroup } from "./AppUpdates"
-import { forget } from "./background"
+import { endCheck, forget } from "./background"
 import { DisplaySettings, Toggle } from "./DisplaySettings"
 import { signOut } from "./session"
 import { Channels } from "./Channels"
@@ -47,6 +47,8 @@ export function Settings({
     mutationFn: async () => {
       // Actions waiting for undo need the session.
       await queue.flush()
+      // A check that still runs would report the ended session.
+      endCheck()
       await signOut(api)
       await forget()
     },

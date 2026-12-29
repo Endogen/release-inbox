@@ -5,8 +5,11 @@ import {
   parseAlertSettings,
   parseMemory,
   remember,
+  rememberSnoozed,
+  snoozedNow,
   type Memory,
 } from "../src/news.ts"
+import { RequestError } from "../src/client.ts"
 
 const now = new Date("2026-06-10T12:00:00Z")
 const hours = (count: number) => new Date(now.getTime() + count * 3600_000).toISOString()
@@ -38,9 +41,16 @@ function server({
   inbox = [] as Row[],
   snoozed = [] as Row[],
   unread = [] as Row[],
+  /** Releases that a newer one of their repository hides in the lists. */
+  covered = [] as Row[],
   preferences = {},
 }) {
   return {
+    detail: async (id: number) => {
+      const found = covered.find((row) => row.id === id)
+      if (!found) throw new RequestError(404, "Release not found")
+      return { read_at: null, is_hidden: false, ...found }
+    },
     page: async ({ view }: { view: string }) => ({
       items: view === "inbox" ? inbox : snoozed,
       total: 0,
@@ -146,6 +156,58 @@ test("ending a snooze early doesn't remind", async () => {
   const asleep = release(1, -40, { snoozed_until: hours(5) })
   const { memory } = await checkForAlerts(server({ snoozed: [asleep] }), null, now)
   assert.deepEqual(await alerts([], { inbox: [asleep] }, memory), [])
+})
+
+test("a snoozed release reminds although a newer one covers it", async () => {
+  const until = hours(-0.1)
+  const asleep = release(1, -40, { snoozed_until: until })
+  const memory = rememberSnoozed(remember(null, [], now), { [asleep.id]: until })
+  const back = { ...asleep, snoozed_until: null }
+  const inbox = [release(1, -30, { older_count: 1 })]
+  const reminders = async (covered: Row[], entries = inbox) =>
+    (await checkForAlerts(server({ inbox: entries, covered }), memory, now)).messages
+      .filter(({ tag }) => tag.startsWith("snooze"))
+      .map(({ title, release }) => [title, release])
+  assert.deepEqual(await reminders([back]), [["Back from snooze: owner/repo-1", asleep.id]])
+  // Read, hidden or deleted meanwhile.
+  assert.deepEqual(await reminders([{ ...back, read_at: hours(-1) } as never]), [])
+  assert.deepEqual(await reminders([{ ...back, is_hidden: true } as never]), [])
+  assert.deepEqual(await reminders([]), [])
+})
+
+test("a snoozed release is remembered while a later snooze covers it", async () => {
+  const [first, second] = [
+    release(1, -40, { snoozed_until: hours(2) }),
+    release(1, -30, { snoozed_until: hours(50) }),
+  ]
+  const known = rememberSnoozed(remember(null, [], now), { [first.id]: hours(2) })
+  const { memory } = await checkForAlerts(
+    server({ snoozed: [second], covered: [first] }),
+    known,
+    now
+  )
+  assert.deepEqual(memory.snoozed, { [first.id]: hours(2), [second.id]: hours(50) })
+  // Its snooze ended early.
+  const ended = server({ snoozed: [second], covered: [{ ...first, snoozed_until: null }] })
+  assert.deepEqual(Object.keys((await checkForAlerts(ended, known, now)).memory.snoozed), [
+    String(second.id),
+  ])
+})
+
+test("a snooze that ended while the app was open reminds unless the entry was seen", async () => {
+  const asleep = release(1, -40, { snoozed_until: hours(-0.1) })
+  const before = rememberSnoozed(remember(null, [], now), { [asleep.id]: hours(-0.1) })
+  const left = rememberSnoozed(before, await snoozedNow(server({}), before, [], now))
+  const inbox = [{ ...asleep, snoozed_until: null }]
+  assert.equal((await alerts([], { inbox }, left))[0]?.[0], "Back from snooze: owner/repo-1")
+  assert.deepEqual(await alerts([], { inbox }, remember(left, inbox as never, now)), [])
+})
+
+test("a release that was snoozed before this phone knew it isn't new afterwards", async () => {
+  const asleep = release(1, -1, { snoozed_until: hours(5) })
+  const state = server({ snoozed: [asleep] })
+  const { memory } = await checkForAlerts(state, remember(null, [], new Date(hours(-2))), now)
+  assert.deepEqual(await alerts([], { inbox: [{ ...asleep, snoozed_until: null }] }, memory), [])
 })
 
 test("missing and damaged data start over", () => {

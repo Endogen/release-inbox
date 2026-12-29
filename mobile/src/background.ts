@@ -14,8 +14,9 @@ export const allowed = () => false
 export const showTest = () => {}
 export const setAlerts = async (_enabled: boolean) => {}
 export const resume = async () => {}
-export const rememberInbox = async (_releases: Release[]) => {}
+export const rememberInbox = async (_releases: Release[], _whole: boolean) => {}
 export const rememberSnoozes = async (_api: Api) => {}
+export const endCheck = () => {}
 export const forget = async () => {}
 
 /** Calls ``open`` with the release of an opened notification, or null for the inbox. */

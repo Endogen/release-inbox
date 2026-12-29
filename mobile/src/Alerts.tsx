@@ -21,7 +21,9 @@ export function useAlertMemory(
   const { enabled } = useSyncExternalStore(background.subscribe, background.alertSettings)
   useEffect(() => {
     if (!enabled || !data || view !== "inbox" || search) return
-    void background.rememberInbox(data.pages.flatMap(({ items }) => items)).catch(() => {})
+    const items = data.pages.flatMap((page) => page.items)
+    const whole = items.length >= (data.pages.at(-1)?.total ?? 0)
+    void background.rememberInbox(items, whole).catch(() => {})
   }, [data, enabled, search, view])
   useEffect(() => {
     const listener = AppState.addEventListener("change", (state) => {
@@ -40,7 +42,9 @@ function ago(date: string) {
 async function entryOf(api: Api, id: number): Promise<ReleaseListItem> {
   const release = await api.detail(id)
   const unread = await api.unread(release.repository.id, "")
-  return { ...release, older_count: unread[0]?.id === id ? unread.length - 1 : 0 }
+  // A newer release, such as a pre-release without alerts, can come before it.
+  const position = unread.findIndex((item) => item.id === id)
+  return { ...release, older_count: position < 0 ? 0 : unread.length - position - 1 }
 }
 
 /** Shows what an opened notification is about. */

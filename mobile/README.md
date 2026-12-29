@@ -63,8 +63,10 @@ bar and the UIKit `UITabBar` on iOS. Use a native build for either platform. Exp
 not include this module.
 
 `modules/release-alerts` shows the notifications on Android. The background check is an
-`expo-background-task`, excluded from the iOS build in `package.json`. To run it without
-waiting, close the app and force its job:
+`expo-background-task`, excluded from the iOS build in `package.json`. That library is built
+from source with a fix from Expo SDK 58 in `patches/`, which `npm ci` applies. Remove both when
+updating to SDK 58. To run the check without waiting, leave the app with the home button and
+force its job:
 `adb shell cmd jobscheduler run -f io.github.endogen.releaseinbox <job>`. The job number is in
 `adb shell dumpsys jobscheduler io.github.endogen.releaseinbox`.
 

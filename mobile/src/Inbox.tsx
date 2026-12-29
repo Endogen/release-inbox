@@ -268,10 +268,14 @@ export function Inbox({ api, username, exit }: { api: Api; username: string; exi
   const scope = useMemo(() => ({ view, search }), [view, search])
   const viewCounts = useViewCounts(counts.data, scope)
   const sync = useSync(api)
+  // Counts the openings from a notification, which close what is open in the list.
+  const [visit, setVisit] = useState(0)
   const showInbox = useCallback(() => {
     setSettings(false)
     setView("inbox")
     setText("")
+    setSearch("")
+    setVisit((count) => count + 1)
   }, [])
   const title = folders.find((folder) => folder.id === view)?.title
   return (
@@ -322,7 +326,7 @@ export function Inbox({ api, username, exit }: { api: Api; username: string; exi
           )}
         </View>
         <View style={{ flex: 1 }}>
-          <Entries list={list} key={view + ":" + search} scope={scope} api={api} />
+          <Entries list={list} key={`${visit}:${view}:${search}`} scope={scope} api={api} />
           <UpdateBar />
           <UndoBar />
         </View>

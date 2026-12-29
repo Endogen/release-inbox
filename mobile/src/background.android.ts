@@ -11,6 +11,7 @@ import {
   parseMemory,
   remember,
   rememberSnoozed,
+  snoozedNow,
   type AlertSettings,
   type Memory,
 } from "./news"
@@ -74,22 +75,38 @@ function inOrder<T>(run: () => Promise<T>): Promise<T> {
   return result
 }
 
-async function check() {
-  const { enabled, signedOut } = alertSettings()
+/** Counts the ends of checks, so that one that is still running notices. */
+let ended = 0
+
+/** Drops the result of a check that waits or runs, for example before signing out. */
+export function endCheck() {
+  ended += 1
+}
+
+function check() {
+  const started = ended
+  return inOrder(() => runCheck(() => started !== ended || !alertSettings().enabled))
+}
+
+async function runCheck(isOver: () => boolean) {
+  const { signedOut } = alertSettings()
   const server = await savedServer()
-  if (!enabled || !server.origin || server.signedOut) return
+  if (isOver() || !server.origin || server.signedOut) return
   try {
     const { messages, memory } = await checkForAlerts(
       connect(server.origin, () => {}),
       loadMemory(),
       new Date()
     )
+    if (isOver()) return
     // Saved first: a problem here must not repeat the same alerts at every check.
     await saveMemory(memory)
+    if (isOver()) return
     for (const { title, body, tag, release } of messages)
       native.show(title, body, tag, String(release ?? INBOX))
     await save({ checkedAt: new Date().toISOString(), error: null, signedOut: false })
   } catch (error) {
+    if (isOver()) return
     const expired = hasStatus(error, 401)
     if (expired && !signedOut)
       native.show(
@@ -109,7 +126,7 @@ async function check() {
 
 TaskManager.defineTask(TASK, async () => {
   // The next check is only planned after this one, so it must not fail.
-  await inOrder(check).catch(() => {})
+  await check().catch(() => {})
   return BackgroundTask.BackgroundTaskResult.Success
 })
 
@@ -135,7 +152,7 @@ export async function setAlerts(enabled: boolean) {
   await register()
   await save({ enabled, checkedAt: null, error: null })
   // What is in the inbox now isn't news.
-  await inOrder(check)
+  await check()
 }
 
 /** Continues the checks once the user is signed in. */
@@ -145,15 +162,25 @@ export async function resume() {
 
 /** Ends the checks until ``resume``. Another account has other releases. */
 export async function forget() {
+  endCheck()
   await BackgroundTask.unregisterTaskAsync(TASK)
   native.clear()
-  await inOrder(() => SecureStore.deleteItemAsync(memoryKey))
+  await inOrder(async () => {
+    await SecureStore.deleteItemAsync(memoryKey)
+    await save({ checkedAt: null, error: null, signedOut: false })
+  })
 }
 
-/** The user doesn't need an alert about what they have seen in the inbox. */
-export async function rememberInbox(releases: Release[]) {
+/**
+ * The user doesn't need an alert about what they have seen in the inbox. Only the ``whole``
+ * inbox can stand in for the first check: the rest would count as new.
+ */
+export async function rememberInbox(releases: Release[], whole: boolean) {
   if (!alertSettings().enabled) return
-  await inOrder(() => saveMemory(remember(loadMemory(), releases, new Date())))
+  await inOrder(async () => {
+    const memory = loadMemory()
+    if (memory || whole) await saveMemory(remember(memory, releases, new Date()))
+  })
 }
 
 /** Notes when snoozed entries come back, as the next check may be later than that. */
@@ -161,7 +188,11 @@ export async function rememberSnoozes(api: Api) {
   if (!alertSettings().enabled) return
   await inOrder(async () => {
     const memory = loadMemory()
-    if (memory) await saveMemory(rememberSnoozed(memory, await listAll(api, "snoozed")))
+    if (!memory) return
+    const started = ended
+    const listed = await listAll(api, "snoozed")
+    const snoozed = await snoozedNow(api, memory, listed, new Date())
+    if (started === ended) await saveMemory(rememberSnoozed(memory, snoozed))
   })
 }
 
