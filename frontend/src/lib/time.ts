@@ -43,7 +43,10 @@ export function formatAge(date: string | Date, now: number): string {
   return match ? `${Math.floor(age / match.size)}${match.short}` : "now"
 }
 
-/** Spelled-out age such as "5 minutes ago" or "yesterday". */
+/**
+ * Spelled-out age such as "5 minutes ago" or "yesterday". Not for the mobile app, whose
+ * JavaScript engine has no ``Intl.RelativeTimeFormat``.
+ */
 export function formatRelative(date: string | Date, now: number): string {
   const age = elapsed(date, now)
   const match = UNITS.find(({ size }) => age >= size)

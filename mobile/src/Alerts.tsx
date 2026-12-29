@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react"
 import { Alert, AppState, Linking, PermissionsAndroid, Text, View } from "react-native"
 import { useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query"
 import { BellRing, Settings2 } from "lucide-react-native"
-import { formatRelative } from "../../frontend/src/lib/time"
+import { formatAge } from "../../frontend/src/lib/time"
 import * as background from "./background"
 import type { Api, ReleaseListItem, ReleasePage, Scope } from "./client"
 import { Detail } from "./Detail"
@@ -31,7 +31,12 @@ export function useAlertMemory(
   }, [api])
 }
 
-/** The release as an entry of the inbox, with the unread releases it stands for. */
+function ago(date: string) {
+  const age = formatAge(date, Date.now())
+  return age === "now" ? "just now" : `${age} ago`
+}
+
+/** The release as an entry of the inbox, with the older unread releases it stands for. */
 async function entryOf(api: Api, id: number): Promise<ReleaseListItem> {
   const release = await api.detail(id)
   const unread = await api.unread(release.repository.id, "")
@@ -123,9 +128,7 @@ function Form() {
             {allowed ? (
               <>
                 <Text style={[styles.caption, { color: c.muted }]}>
-                  {checkedAt
-                    ? `Last checked ${formatRelative(checkedAt, Date.now())}.`
-                    : "Not checked yet."}
+                  {checkedAt ? `Last checked ${ago(checkedAt)}.` : "Not checked yet."}
                 </Text>
                 {error && <Failure error={new Error(error)} />}
                 <Button
