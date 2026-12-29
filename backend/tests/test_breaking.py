@@ -1,5 +1,6 @@
 """Breaking-change detection."""
 
+import time
 from dataclasses import dataclass
 
 import pytest
@@ -36,6 +37,16 @@ def flags(*releases: Classifiable) -> list[bool]:
         ("- fix(core)!: new defaults", True),
         ("No breaking changes in this release.", False),
         ("Upgrade without breaking changes.", False),
+        ("## Non-breaking changes\n- Faster start", False),
+        ("NO BREAKING CHANGES", False),
+        ("**No** breaking changes", False),
+        ("There are no known breaking changes.", False),
+        ("This release doesn't contain any breaking changes.", False),
+        ("### BREAKING CHANGES\r\n\r\n- None.\r\n\r\n### Fixes", False),
+        ("## Breaking changes\n- None of the old flags work", True),
+        ("## Non-breaking changes\n- x\n\n## Breaking changes\n- y", True),
+        ("No migration needed.\n\nBREAKING CHANGE: config moved", True),
+        ("Notes\r\n\r\n  - feat(api)!: new routes", True),
         ("Fixed a crash that was breaking the build in rare cases", False),
         ("Bug fixes and performance improvements", False),
         (None, False),
@@ -43,6 +54,16 @@ def flags(*releases: Classifiable) -> list[bool]:
 )
 def test_detects_breaking_notes(body: str | None, expected: bool) -> None:
     assert mentions_breaking_changes(body) is expected
+
+
+@pytest.mark.parametrize("filler", ["\n", " ", "\t\n", "- ", "a(", "no ", "breaking ", "changes "])
+def test_long_notes_are_checked_quickly(filler: str) -> None:
+    # GitHub allows 125,000 characters. The check runs on the event loop, so a slow pattern
+    # would stop the whole server.
+    body = "breaking changes" + filler * (120_000 // len(filler)) + "x"
+    started = time.perf_counter()
+    mentions_breaking_changes(body)
+    assert time.perf_counter() - started < 1
 
 
 @pytest.mark.parametrize(

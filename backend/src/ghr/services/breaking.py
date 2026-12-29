@@ -5,10 +5,29 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import NamedTuple
 
-# "Breaking changes" headings and mentions in any case, but not "no breaking changes".
-_BREAKING_CHANGES = re.compile(r"(?<!no )(?<!without )breaking[\s_-]+changes?", re.IGNORECASE)
+# Notes come from any watched repository, so none of these patterns may backtrack across lines:
+# a pattern that does takes minutes on notes with thousands of blank lines.
+
+# "Breaking changes" headings and mentions in any case.
+_BREAKING_CHANGES = re.compile(r"breaking[\s_-]+changes?", re.IGNORECASE)
 # An upper-case "BREAKING" marker, or a conventional-commit entry like "feat!:" / "fix(api)!:".
-_BREAKING_MARKERS = re.compile(r"\bBREAKING\b|^\s*[-*]?\s*\w+(?:\([^)]*\))?!:", re.MULTILINE)
+_BREAKING_MARKERS = re.compile(
+    r"\bBREAKING\b|^[ \t]*(?:[-*][ \t]*)?\w+(?:\([^)\n]*\))?!:", re.MULTILINE
+)
+# Mentions that say the opposite: "non-breaking", "no known breaking changes", "doesn't contain
+# any breaking changes", or a "Breaking changes" heading followed by "None".
+_NOT_BREAKING = re.compile(
+    r"""
+    \bnon[ \t_-]?breaking\b
+    | \b(?:no|without|zero)\b[ \t*_`]+
+      (?:(?:any|known|new|other|further|major|expected|intended|intentional)[ \t]+)*
+      breaking\b
+    | (?:\bnot|n['\u2019]t)[ \t]+(?:contain|include|introduce|have|add|bring|expect)[ \t]+
+      (?:any[ \t]+)?breaking\b
+    | \bbreaking[\s_-]+changes?\b[\s:*_-]*(?:none|nothing|n/a)\b[ \t\r.!*_]*$
+    """,
+    re.IGNORECASE | re.MULTILINE | re.VERBOSE,
+)
 # A dotted version ("1.2", "v2.0.1") starting where a digit (optionally after "v") begins a
 # word. Single numbers ("v57") are build counters, not semantic versions.
 _VERSION = re.compile(r"(?<![a-z0-9])v?(?P<major>\d+)\.\d+", re.I)
@@ -34,7 +53,8 @@ def parse_version(tag: str) -> ComponentVersion | None:
 def mentions_breaking_changes(body: str | None) -> bool:
     if not body:
         return False
-    return bool(_BREAKING_CHANGES.search(body) or _BREAKING_MARKERS.search(body))
+    claims = _NOT_BREAKING.sub(" ", body)
+    return bool(_BREAKING_CHANGES.search(claims) or _BREAKING_MARKERS.search(claims))
 
 
 def _is_semantic_major(major: int) -> bool:
