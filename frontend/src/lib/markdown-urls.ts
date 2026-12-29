@@ -51,11 +51,20 @@ export function resolveUrl(url: string, kind: "link" | "image", bases: MarkdownB
   if (ABSOLUTE_URL.test(url)) return url
   const base = kind === "image" ? bases.images : bases.links
   if (!URL.canParse(url, base)) return url
-  const resolved = new URL(url.replace(/^\.\//, ""), base)
+  const resolved = url.startsWith("/")
+    ? new URL(`.${url}`, repositoryRoot(base, kind))
+    : new URL(url.replace(/^\.\//, ""), base)
   if (kind === "image" && bases.imageQuery && !resolved.search) {
     resolved.search = bases.imageQuery
   }
   return resolved.href
+}
+
+/** The root of the repository ``base`` is in: GitHub resolves a leading slash against it. */
+function repositoryRoot(base: string, kind: "link" | "image"): string {
+  const { origin, pathname } = new URL(base)
+  const repository = pathname.split("/").slice(0, 3).join("/")
+  return `${origin}${repository}/${kind === "link" ? "blob/" : ""}HEAD/`
 }
 
 /** Resolve every candidate of a ``srcset`` attribute ("a.png 1x, b.png 2x"). */

@@ -23,6 +23,25 @@ describe("resolveUrl", () => {
     )
   })
 
+  it("resolves URLs with a leading slash against the repository's root, like GitHub", () => {
+    expect(resolveUrl("/CONTRIBUTING.md", "link", README)).toBe(
+      "https://github.com/acme/app/blob/HEAD/CONTRIBUTING.md"
+    )
+    expect(resolveUrl("/assets/logo.png", "image", README)).toBe(
+      "https://raw.githubusercontent.com/acme/app/HEAD/assets/logo.png?token=SECRET"
+    )
+    const notes = repositoryBaseUrls({
+      html_url: "https://github.com/acme/app",
+      full_name: "acme/app",
+    })
+    expect(resolveUrl("/docs/x.md", "link", notes)).toBe(
+      "https://github.com/acme/app/blob/HEAD/docs/x.md"
+    )
+    expect(resolveUrl("/javascript:alert(1)", "link", notes)).toBe(
+      "https://github.com/acme/app/blob/HEAD/javascript:alert(1)"
+    )
+  })
+
   it("keeps absolute URLs", () => {
     expect(resolveUrl("https://example.com/x.png", "image", README)).toBe(
       "https://example.com/x.png"
