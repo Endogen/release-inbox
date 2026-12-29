@@ -16,6 +16,7 @@ import { connect, hasStatus, type Api } from "./client"
 import { Button, Failure, Field, IconButton, styles, useColors, useKeyboardHeight } from "./ui"
 import { DisplayProvider, useDarkMode } from "./DisplayProvider"
 import { rememberLogin, savedServer } from "./session"
+import { forget } from "./background"
 import { Inbox } from "./Inbox"
 import { UndoProvider } from "./undo"
 import { UpdateProvider } from "./AppUpdates"
@@ -129,6 +130,7 @@ function useSignIn(
       const api: Api = connect(address, () => expire(api))
       const user = await api.login(username.trim(), password)
       await rememberLogin(api.origin)
+      await forget()
       enter({ api, username: user.username })
     } catch (err) {
       setError(err instanceof Error ? err : new Error("Sign-in failed."))

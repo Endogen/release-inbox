@@ -163,8 +163,13 @@ export function connect(address: string, onExpired: () => void) {
     login: (username: string, password: string) => user("/auth/login", { username, password }),
     me: () => user("/auth/me"),
     logout: () => request<void>("/auth/logout", "POST"),
-    page: async ({ view, search }: Scope, offset: number, signal?: AbortSignal) => {
-      const query = new URLSearchParams({ view, q: search, limit: "50", offset: String(offset) })
+    page: async ({ view, search }: Scope, offset: number, signal?: AbortSignal, limit = 50) => {
+      const query = new URLSearchParams({
+        view,
+        q: search,
+        limit: String(limit),
+        offset: String(offset),
+      })
       const data = await request<ReleasePage>(`/releases?${query}`, "GET", undefined, signal)
       return validatePage(data)
     },

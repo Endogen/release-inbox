@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react"
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from "react"
 import {
   ActivityIndicator,
   Alert,
@@ -42,6 +50,7 @@ import { SwipeRow } from "./SwipeRow"
 import { FadeIn, ScrollEdges, useScrollEdges } from "./motion"
 import { UndoBar, usePendingRepositories } from "./undo"
 import { UpdateBar } from "./AppUpdates"
+import { OpenedRelease, useAlertMemory } from "./Alerts"
 import { refreshFeedback } from "./haptics"
 
 function Row({
@@ -160,6 +169,7 @@ function Entries({
   const { settings } = useDisplay()
   const { edges, listProps } = useScrollEdges()
   const pending = usePendingRepositories(scope.view)
+  useAlertMemory(api, scope, query.data)
   const items = mergePages(query.data?.pages ?? []).filter(
     (item) => !pending.has(item.repository.id)
   )
@@ -258,6 +268,11 @@ export function Inbox({ api, username, exit }: { api: Api; username: string; exi
   const scope = useMemo(() => ({ view, search }), [view, search])
   const viewCounts = useViewCounts(counts.data, scope)
   const sync = useSync(api)
+  const showInbox = useCallback(() => {
+    setSettings(false)
+    setView("inbox")
+    setText("")
+  }, [])
   const title = folders.find((folder) => folder.id === view)?.title
   return (
     <>
@@ -323,6 +338,7 @@ export function Inbox({ api, username, exit }: { api: Api; username: string; exi
       {settings && (
         <Settings api={api} username={username} exit={exit} close={() => setSettings(false)} />
       )}
+      <OpenedRelease api={api} showInbox={showInbox} />
     </>
   )
 }

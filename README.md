@@ -80,7 +80,8 @@ options apply to the device you set them on.
 - **Installable** as an app on desktop and phones, with the number of inbox entries on its
   icon. The layout adapts from phones to wide screens.
 - **[Native mobile app](mobile/README.md)** for Android and iOS. Connect to your server,
-  browse release notes and files, and triage releases from your phone.
+  browse release notes and files, and triage releases from your phone. On Android, it can check
+  for new releases in the background and notify you.
 - **Desktop app** for Windows, macOS and Linux. It shows your server's app in a native window,
   keeps running in the system tray when you close it, can start at login and shows
   notifications natively, with buttons to mark as read, snooze or mute. See

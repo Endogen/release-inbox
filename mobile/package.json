@@ -16,10 +16,12 @@
   "dependencies": {
     "@tanstack/react-query": "^5.108.2",
     "expo": "~56.0.24",
+    "expo-background-task": "~56.0.27",
     "expo-haptics": "~56.0.3",
     "expo-secure-store": "~56.0.0",
     "expo-status-bar": "~56.0.4",
     "expo-system-ui": "~56.0.5",
+    "expo-task-manager": "~56.0.27",
     "htmlparser2": "^12.0.0",
     "lucide-react-native": "^1.96.0",
     "marked": "18.4.1",
@@ -33,5 +35,15 @@
   "devDependencies": {
     "@types/react": "~19.2.2",
     "typescript": "~6.0.3"
+  },
+  "expo": {
+    "autolinking": {
+      "ios": {
+        "exclude": [
+          "expo-background-task",
+          "expo-task-manager"
+        ]
+      }
+    }
   }
 }

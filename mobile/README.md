@@ -22,9 +22,13 @@ Use its origin, such as `https://releases.example.org`, and your Releases userna
   hide rules or unsubscribe. Read and snooze apply to the entry and its older matches in the
   current search. Selecting a different version from history acts on that version alone.
 - Settings sync inbox preferences, including the badge preference for supported web and desktop
-  apps. You can check delivery channels and send a test to all configured channels. For background
-  alerts, use an existing server channel such as ntfy or Telegram. This client does not register
-  with Apple or Google push services.
+  apps. You can check the server's delivery channels and send a test to all configured ones.
+- On Android, **Settings → Notify on this phone** looks for new releases while the app is closed
+  and reminds you when a snooze ends. It follows the same preferences and mutes as the server's
+  notifications. Android decides when the check runs: usually every 15 to 45 minutes, less often
+  while the phone lies unused, and not at all after a force stop until you open the app again. To be
+  notified right away, or on iOS, use a server channel such as ntfy or Telegram. With both on
+  one phone, you are notified twice. The apps don't register with Apple or Google push services.
 - Theme, star counts, row density, date format and the opening tab are saved on this device.
   Choose What’s new to open combined changes when available. Other entries open on Notes.
 - On Android, the app asks GitHub for a newer version when it starts and offers the download.
@@ -57,6 +61,12 @@ Keep native configuration in `app.json` or Expo config plugins.
 The local Expo module in `modules/inbox-navigation` provides Android's Material 3 navigation
 bar and the UIKit `UITabBar` on iOS. Use a native build for either platform. Expo Go does
 not include this module.
+
+`modules/release-alerts` shows the notifications on Android. The background check is an
+`expo-background-task`, excluded from the iOS build in `package.json`. To run it without
+waiting, close the app and force its job:
+`adb shell cmd jobscheduler run -f io.github.endogen.releaseinbox <job>`. The job number is in
+`adb shell dumpsys jobscheduler io.github.endogen.releaseinbox`.
 
 ## Standalone previews
 

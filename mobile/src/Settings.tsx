@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Alert, BackHandler, ScrollView, Text, View } from "react-native"
 import { Bell, BellOff, EyeOff, LogOut, TriangleAlert, X } from "lucide-react-native"
 import type { Api, Preferences } from "./client"
+import { AlertSettingsGroup } from "./Alerts"
 import { UpdateSettingsGroup } from "./AppUpdates"
+import { forget } from "./background"
 import { DisplaySettings, Toggle } from "./DisplaySettings"
 import { signOut } from "./session"
 import { Channels } from "./Channels"
@@ -46,6 +48,7 @@ export function Settings({
       // Actions waiting for undo need the session.
       await queue.flush()
       await signOut(api)
+      await forget()
     },
     onSuccess: exit,
     onError: (error) => Alert.alert("Couldn’t sign out", error.message),
@@ -61,6 +64,7 @@ export function Settings({
         {prefs.data && (
           <PreferencesForm value={prefs.data} update={save.mutate} busy={save.isPending} />
         )}
+        <AlertSettingsGroup />
         <Channels api={api} />
         <DisplaySettings />
         <UpdateSettingsGroup />
@@ -135,7 +139,7 @@ function PreferencesForm({
           />
         ))}
       </Group>
-      <Text style={label}>Server notifications</Text>
+      <Text style={label}>Notify me about</Text>
       <Group>
         <Option
           title="All releases"
@@ -153,7 +157,7 @@ function PreferencesForm({
         />
       </Group>
       <Text style={[styles.caption, { color: c.muted }]}>
-        These settings apply across your devices and existing notification channels.
+        These settings apply across your devices and to every way of being notified.
       </Text>
     </>
   )

@@ -21,7 +21,7 @@ export function Channels({ api }: { api: Api }) {
   return (
     <Group>
       <View style={{ padding: 16, gap: 12 }}>
-        <Text style={[styles.title, { color: c.ink }]}>Delivery channels</Text>
+        <Text style={[styles.title, { color: c.ink }]}>Sent by your server</Text>
         {channels.data.map(({ name, configured }) => (
           <View key={name} style={styles.row}>
             <Text style={{ color: c.ink, flex: 1 }}>{names[name]}</Text>
@@ -33,7 +33,7 @@ export function Channels({ api }: { api: Api }) {
         <Text style={[styles.caption, { color: c.muted }]}>
           {configured
             ? "Send a test to all configured server channels."
-            : "Set up ntfy or Telegram on your server to receive alerts."}
+            : "Set up ntfy or Telegram on your server to be notified right away."}
         </Text>
         {configured && (
           <Button
