@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { connect, serverOrigin, webLink, mergePages } from "../src/client.ts"
+import { connect, hasStatus, serverOrigin, webLink, mergePages } from "../src/client.ts"
 
 const host = "https://releases.example.org"
 
@@ -75,6 +75,19 @@ test("distinguishes login errors, expired sessions and invalid server responses"
   await assert.rejects(api.me(), /Releases server/)
   fetch.mock.mockImplementation(async () => Response.json({}))
   await assert.rejects(api.login("pat", "secret"), /Releases server/)
+})
+
+test("tells an expired session from a server that can’t be reached", async (t) => {
+  const api = connect(host, () => {})
+  const fetch = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ detail: "Not signed in" }, { status: 401 })
+  )
+  const failure = () => api.me().then(assert.fail, (error: unknown) => error)
+  assert.equal(hasStatus(await failure(), 401), true)
+  fetch.mock.mockImplementation(async () => new Response(null, { status: 502 }))
+  assert.equal(hasStatus(await failure(), 401), false)
+  fetch.mock.mockImplementation(async () => Promise.reject(new TypeError("Network failed")))
+  assert.equal(hasStatus(await failure(), 401), false)
 })
 
 test("deduplicates repositories when a live update shifts page offsets", () => {

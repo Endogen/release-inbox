@@ -56,6 +56,20 @@ export function mergePages<T extends { repository: { id: number } }>(pages: { it
   return [...unique.values()]
 }
 
+/** The server answered with an error. */
+export class RequestError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+export function hasStatus(error: unknown, status: number) {
+  return error instanceof RequestError && error.status === status
+}
+
 const invalidServer = () => new Error("Unexpected response. Check your Releases server address.")
 
 async function responseData(response: Response) {
@@ -64,7 +78,7 @@ async function responseData(response: Response) {
   if (!response.ok) {
     const message =
       typeof data?.detail === "string" ? data.detail : `Request failed (${response.status}).`
-    throw new Error(message)
+    throw new RequestError(response.status, message)
   }
   if (data === null) throw invalidServer()
   return data

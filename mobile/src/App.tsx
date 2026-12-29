@@ -12,7 +12,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context"
 import { StatusBar } from "expo-status-bar"
 import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { ArrowRight, Eye, EyeOff, KeyRound, Rocket, Server, UserRound } from "lucide-react-native"
-import { connect, type Api } from "./client"
+import { connect, hasStatus, type Api } from "./client"
 import { Button, Failure, Field, IconButton, styles, useColors, useKeyboardHeight } from "./ui"
 import { DisplayProvider, useDarkMode } from "./DisplayProvider"
 import { rememberLogin, savedServer } from "./session"
@@ -85,6 +85,9 @@ function useSignIn(
   const [busy, setBusy] = useState(false)
   const [restoring, setRestoring] = useState(true)
   const [error, setError] = useState<Error | null>(null)
+  // Set while the saved session may still be valid, for example without a connection.
+  const [resumable, setResumable] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -98,18 +101,30 @@ function useSignIn(
       if (active) enter({ api, username: user.username })
     }
     void resume()
-      .catch(() => {})
+      .catch((err) => {
+        if (!active || hasStatus(err, 401)) return
+        setError(err instanceof Error ? err : new Error("Couldn’t restore your session."))
+        setResumable(true)
+      })
       .finally(() => {
         if (active) setRestoring(false)
       })
     return () => {
       active = false
     }
-  }, [enter, expire, restore])
+  }, [attempt, enter, expire, restore])
+
+  function retry() {
+    setError(null)
+    setResumable(false)
+    setRestoring(true)
+    setAttempt((count) => count + 1)
+  }
 
   async function submit() {
     setBusy(true)
     setError(null)
+    setResumable(false)
     try {
       const api: Api = connect(address, () => expire(api))
       const user = await api.login(username.trim(), password)
@@ -131,6 +146,7 @@ function useSignIn(
     busy,
     restoring,
     error,
+    retry: resumable ? retry : undefined,
     submit,
   }
 }
@@ -156,6 +172,7 @@ function SignIn({
     busy,
     restoring,
     error,
+    retry,
     submit,
   } = useSignIn(restore, expire, enter)
   const keyboard = useKeyboardHeight()
@@ -233,7 +250,7 @@ function SignIn({
               />
             }
           />
-          {error && <Failure error={error} />}
+          {error && <Failure error={error} retry={retry} />}
           <Button
             style={{ marginTop: 5 }}
             title="Sign in"
