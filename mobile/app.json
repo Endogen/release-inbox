@@ -10,7 +10,7 @@
       "supportsTablet": true
     },
     "android": {
-      "versionCode": 6,
+      "versionCode": 7,
       "package": "io.github.endogen.releaseinbox",
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
