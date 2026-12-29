@@ -2,6 +2,7 @@
 
 import base64
 import json
+import logging
 import os
 from collections.abc import AsyncIterator
 from dataclasses import replace
@@ -17,7 +18,7 @@ from httpx import AsyncClient, Response
 from pywebpush import WebPushException
 from sqlalchemy import select
 
-from ghr.cli import vapid_key_pair
+from ghr.cli import configure_logging, vapid_key_pair
 from ghr.container import Container
 from ghr.events import EventBroker
 from ghr.models import PushSubscription
@@ -107,6 +108,26 @@ class TestDesktop:
 
 
 class TestTelegram:
+    async def test_keeps_the_bot_token_out_of_the_log(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        level = logging.getLogger("httpx").level
+        configure_logging()
+        try:
+            caplog.set_level(logging.INFO)
+            with respx.mock() as router:
+                router.post(f"{TELEGRAM_API_URL}/bot123:abc/sendMessage").mock(
+                    return_value=Response(200)
+                )
+                async with httpx.AsyncClient() as http:
+                    channel = TelegramChannel(
+                        http, bot_token="123:abc", chat_id="1", public_url=None
+                    )
+                    assert await channel.send(NOTIFICATION)
+        finally:
+            logging.getLogger("httpx").setLevel(level)
+        assert "123:abc" not in caplog.text
+
     async def test_sends_escaped_html(self) -> None:
         async with httpx.AsyncClient() as http, respx.mock() as router:
             route = router.post(f"{TELEGRAM_API_URL}/bot123:abc/sendMessage").mock(

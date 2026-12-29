@@ -23,6 +23,12 @@ from ghr.security import hash_password
 cli = typer.Typer(help="GitHub release inbox.", no_args_is_help=True)
 
 
+def configure_logging() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    # httpx logs the URL of every request, and Telegram's contains the bot token.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+
+
 @cli.command()
 def serve(
     host: Annotated[str, typer.Option(help="Interface to bind to.")] = "127.0.0.1",
@@ -30,7 +36,7 @@ def serve(
     reload: Annotated[bool, typer.Option(help="Reload on code changes (development).")] = False,
 ) -> None:
     """Run the API server. Uses a single worker because polling runs in-process."""
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    configure_logging()
     uvicorn.run(
         "ghr.app:create_app",
         factory=True,
