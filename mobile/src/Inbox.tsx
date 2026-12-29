@@ -1,4 +1,5 @@
 import {
+  memo,
   useCallback,
   useEffect,
   useMemo,
@@ -53,17 +54,25 @@ import { UpdateBar } from "./AppUpdates"
 import { OpenedRelease, useAlertMemory } from "./Alerts"
 import { refreshFeedback } from "./haptics"
 
-function Row({
-  item,
-  open,
-  more,
-  view,
-}: {
+interface EntryProps {
   item: ReleaseListItem
-  open: () => void
-  more: () => void
-  view: Folder
-}) {
+  scope: Scope
+  /** Its age or date. */
+  time: string
+  open: (item: ReleaseListItem) => void
+  more: (item: ReleaseListItem) => void
+}
+
+/** Only renders again when something in it changes, as the list does so on every refresh. */
+const Entry = memo(function Entry(props: EntryProps) {
+  return (
+    <SwipeRow scope={props.scope} item={props.item}>
+      <Row {...props} />
+    </SwipeRow>
+  )
+})
+
+function Row({ item, open, more, scope, time }: EntryProps) {
   const c = useColors()
   const { settings } = useDisplay()
   const { repository: repo } = item
@@ -82,8 +91,8 @@ function Row({
     >
       <Pressable
         accessibilityRole="button"
-        onPress={open}
-        onLongPress={more}
+        onPress={() => open(item)}
+        onLongPress={() => more(item)}
         style={({ pressed }) => [
           styles.row,
           {
@@ -109,10 +118,14 @@ function Row({
           >
             {item.name || item.tag_name}
           </Text>
-          <Metadata item={item} view={view} />
+          <Metadata item={item} view={scope.view} time={time} />
         </View>
       </Pressable>
-      <IconButton label={`Actions for ${repo.full_name}`} icon={Ellipsis} onPress={more} />
+      <IconButton
+        label={`Actions for ${repo.full_name}`}
+        icon={Ellipsis}
+        onPress={() => more(item)}
+      />
     </View>
   )
 }
@@ -170,8 +183,9 @@ function Entries({
   const { edges, listProps } = useScrollEdges()
   const pending = usePendingRepositories(scope.view)
   useAlertMemory(api, scope, query.data)
-  const items = mergePages(query.data?.pages ?? []).filter(
-    (item) => !pending.has(item.repository.id)
+  const items = useMemo(
+    () => mergePages(query.data?.pages ?? []).filter((item) => !pending.has(item.repository.id)),
+    [query.data, pending]
   )
   const failure = query.error ? (
     <View style={{ paddingHorizontal: 18 }}>
@@ -206,14 +220,13 @@ function Entries({
               />
             }
             renderItem={({ item }) => (
-              <SwipeRow scope={scope} item={item}>
-                <Row
-                  view={scope.view}
-                  item={item}
-                  open={() => setOpened(item)}
-                  more={() => setMenu(item)}
-                />
-              </SwipeRow>
+              <Entry
+                item={item}
+                scope={scope}
+                time={releaseTime(item, scope.view, settings.dates)}
+                open={setOpened}
+                more={setMenu}
+              />
             )}
             onEndReachedThreshold={0.4}
             onEndReached={loadMore}
@@ -347,12 +360,11 @@ export function Inbox({ api, username, exit }: { api: Api; username: string; exi
   )
 }
 
-function Metadata({ item, view }: { item: ReleaseListItem; view: Folder }) {
+function Metadata({ item, view, time }: { item: ReleaseListItem; view: Folder; time: string }) {
   const c = useColors()
   const { settings } = useDisplay()
   const { repository: repo } = item
   const snoozed = view === "snoozed" && item.snoozed_until
-  const time = releaseTime(item.published_at, snoozed, settings.dates)
   return (
     <View style={styles.wrap}>
       {snoozed && <AlarmClock size={13} color={c.accent} />}
@@ -456,11 +468,12 @@ function reportSyncError(error: Error | null, lastError: string | null | undefin
 }
 
 function releaseTime(
-  published: string,
-  snoozed: string | null | false,
+  { published_at: published, snoozed_until: snoozed }: ReleaseListItem,
+  view: Folder,
   dates: "relative" | "absolute"
 ) {
-  if (!snoozed) return (dates === "relative" ? formatAge : formatDate)(published, Date.now())
+  if (view !== "snoozed" || !snoozed)
+    return (dates === "relative" ? formatAge : formatDate)(published, Date.now())
   return new Date(snoozed).toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",

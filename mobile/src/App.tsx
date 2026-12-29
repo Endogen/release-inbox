@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from "react-native"
+import { GestureHandlerRootView } from "react-native-gesture-handler"
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context"
 import { StatusBar } from "expo-status-bar"
 import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query"
@@ -25,9 +26,11 @@ type Session = { api: Api; username: string }
 
 export function App() {
   return (
-    <DisplayProvider>
-      <SessionScreen />
-    </DisplayProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <DisplayProvider>
+        <SessionScreen />
+      </DisplayProvider>
+    </GestureHandlerRootView>
   )
 }
 
