@@ -36,11 +36,12 @@ export function HiddenNotice({
       removed.length === 1 ? `Showing "${first.pattern}" again` : "Showing them again",
       {
         onUndo: () => {
+          // Showing the release again removes this notice, so failures are handled on the
+          // promise: callbacks of ``mutate`` aren't called for an unmounted component.
           for (const rule of removed) {
-            createRule.mutate(
-              { repositoryId, pattern: rule.pattern },
-              { onError: (error) => toastError("Couldn't hide them again", error) }
-            )
+            createRule
+              .mutateAsync({ repositoryId, pattern: rule.pattern })
+              .catch((error: unknown) => toastError("Couldn't hide them again", error))
           }
         },
       }
