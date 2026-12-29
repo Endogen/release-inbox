@@ -1,25 +1,34 @@
 import { useMemo, type ReactNode } from "react"
-import { Text, View, type TextStyle } from "react-native"
-import { Renderer, useMarkdown } from "react-native-marked"
+import { Platform, Text, View, type TextStyle } from "react-native"
+import { Renderer } from "react-native-marked"
+import Parser from "react-native-marked/dist/module/lib/Parser"
+import getStyles from "react-native-marked/dist/module/theme/styles"
 import { webLink } from "./client"
+import { markdownTokens, type MarkdownSource } from "./markdown"
 import { openLink, styles, useColors } from "./ui"
 
-// Markdown is supplied by repository authors. Only hand off web links, and
-// let the reader choose whether to load images from external hosts.
+const monospace = {
+  fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+  fontStyle: "normal",
+  fontWeight: "400",
+  fontSize: 14,
+} as const
+
+// Markdown is supplied by repository authors, so only web links are handed off.
 class NotesRenderer extends Renderer {
-  constructor(
-    private readonly base: string,
-    private readonly linkColor: string
-  ) {
+  private readonly linkColor: string
+
+  constructor(linkColor: string) {
     super()
+    this.linkColor = linkColor
   }
   link(children: string | ReactNode[], href: string, style?: TextStyle) {
-    const url = webLink(href, this.base)
+    const url = webLink(href)
     return url ? (
       <Text
         key={this.getKey()}
         accessibilityRole="link"
-        style={[{ color: this.linkColor, textDecorationLine: "underline" }, style]}
+        style={[style, { color: this.linkColor, textDecorationLine: "underline" }]}
         onPress={() => openLink(url)}
       >
         {children}
@@ -28,30 +37,41 @@ class NotesRenderer extends Renderer {
       this.text(children)
     )
   }
-  image(uri: string, alt?: string) {
-    return this.link(alt || "View image", uri)
-  }
-  linkImage(href: string, _image: string, alt?: string) {
-    return this.link(alt || "View image", href)
-  }
 }
 
-export function Notes({ body, base }: { body: string | null; base: string }) {
+export function Notes({
+  body,
+  base,
+  page,
+  breaks,
+  empty = "No release notes.",
+}: MarkdownSource & { body: string | null; empty?: string }) {
   const c = useColors()
-  const options = useMemo(
-    () => ({
-      baseUrl: base,
-      renderer: new NotesRenderer(base, c.accent),
-      theme: { colors: { code: c.fill, text: c.ink, link: c.accent, border: c.border } },
-      styles: {
-        text: styles.body,
-        h1: { fontSize: 24, lineHeight: 31 },
-        h2: { fontSize: 21, lineHeight: 28 },
-        h3: { fontSize: 18, lineHeight: 25 },
-      },
-    }),
-    [base, c]
-  )
-  const content = useMarkdown(body || "", options)
-  return body ? <View>{content}</View> : <Text style={{ color: c.muted }}>No release notes.</Text>
+  const content = useMemo(() => {
+    const parser = new Parser({
+      renderer: new NotesRenderer(c.accent),
+      styles: getStyles(
+        {
+          text: styles.body,
+          li: styles.body,
+          strong: styles.body,
+          em: styles.body,
+          strikethrough: styles.body,
+          link: { ...styles.body, fontStyle: "normal" },
+          codespan: monospace,
+          codeText: { ...monospace, lineHeight: 20 },
+          code: { borderRadius: 10, marginVertical: 8 },
+          h1: { fontSize: 24, lineHeight: 31 },
+          h2: { fontSize: 21, lineHeight: 28 },
+          h3: { fontSize: 18, lineHeight: 25 },
+          h4: { fontSize: 17, lineHeight: 24 },
+        },
+        "light",
+        { colors: { code: c.fill, text: c.ink, link: c.accent, border: c.border } }
+      ),
+    })
+    return parser.parse(markdownTokens(body ?? "", { base, page, breaks }))
+  }, [body, base, page, breaks, c])
+  if (!content.length) return <Text style={{ color: c.muted }}>{empty}</Text>
+  return <View>{content}</View>
 }

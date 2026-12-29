@@ -262,7 +262,9 @@ function Content({
       ) : tab === "README" && readme.data ? (
         <Notes
           body={readme.data.content}
-          base={readme.data.html_url.slice(0, readme.data.html_url.lastIndexOf("/") + 1)}
+          base={readme.data.html_url}
+          page={readme.data.html_url}
+          empty="This README is empty."
         />
       ) : (
         <ReleaseNotes rows={rows} combined={tab === "What’s new"} api={api} base={base} />
@@ -299,7 +301,7 @@ function ReleaseNotes({
           {combined && (
             <Text style={[styles.title, { color: c.accent }]}>{row.name || row.tag_name}</Text>
           )}
-          <Notes base={base} body={row.body} />
+          <Notes base={base} page={row.html_url} body={row.body} breaks />
         </View>
       ))}
     </>
@@ -340,7 +342,7 @@ function SummaryButton({
         onPress={() => (summary.data ? summary.reset() : summary.mutate())}
       />
       {summary.error && <Failure error={summary.error} />}
-      {summary.data && <Notes base={base} body={summary.data.content} />}
+      {summary.data && <Notes base={base} page={base} body={summary.data.content} />}
     </>
   )
 }
