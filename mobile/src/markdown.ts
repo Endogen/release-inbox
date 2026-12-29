@@ -24,6 +24,8 @@ const DROPPED = new Set(
     " "
   )
 )
+/** Their content is never text. */
+const CODE = new Set(["script", "style"])
 const BLOCKS = new Set(
   (
     "address article aside blockquote center dd details div dl dt figcaption figure footer h1 h2 " +
@@ -42,6 +44,15 @@ const isElement = (child: Child): child is Element =>
   typeof child === "object" && "attributes" in child
 const elements = (children: Child[], ...tags: string[]) =>
   children.filter(isElement).filter(({ tag }) => tags.includes(tag))
+
+/** Shows references such as ``&amp;``, which stay as they are in Markdown tokens. */
+function decode(text: string) {
+  return text.replace(/&#?\w+;/g, (reference) => {
+    let result = ""
+    new Parser({ ontext: (part) => void (result += part) }).end(reference)
+    return result
+  })
+}
 
 /** Markdown tokens without HTML: what it stands for becomes Markdown, the rest is left out. */
 export function markdownTokens(text: string, source: MarkdownSource): Token[] {
@@ -66,7 +77,11 @@ function tree(tokens: Token[]): Child[] {
       open.push(tooDeep ? open[open.length - 1] : element)
     },
     ontext: add,
-    onclosetag: () => void open.pop(),
+    onclosetag(_tag, implied) {
+      const element = open.pop()
+      // Without an end tag, it is most likely the name of a tag in a sentence. That goes on.
+      if (implied && element && DROPPED.has(element.tag) && !CODE.has(element.tag)) element.tag = ""
+    },
   })
   for (const token of tokens) {
     if (token.type === "html") parser.write(token.raw)
@@ -81,7 +96,9 @@ function plainText(children: Child[]): string {
     .map((child) => {
       if (typeof child === "string") return child
       if (isElement(child)) return child.tag === "br" ? "\n" : plainText(child.children)
-      return "text" in child ? String(child.text) : child.raw
+      if (!("text" in child)) return child.raw
+      // Other text, such as code, has no references.
+      return child.type === "text" && !child.tokens ? decode(child.text) : String(child.text)
     })
     .join("")
 }
@@ -140,10 +157,10 @@ class Converter {
     return result
   }
 
-  private isBlock({ tag, children }: Element): boolean {
+  private isBlock({ tag, attributes, children }: Element): boolean {
     if (BLOCKS.has(tag)) return true
-    // A link stays one link, whatever it contains.
-    if (tag === "a" || DROPPED.has(tag)) return false
+    // A link stays one link, whatever it contains. Without an address, it only names a place.
+    if ((tag === "a" && attributes.href) || DROPPED.has(tag)) return false
     return children.some((child) =>
       isElement(child) ? this.isBlock(child) : typeof child !== "string" && isBlockToken(child)
     )
@@ -169,12 +186,13 @@ class Converter {
         return [{ type: "blockquote", raw: "", text: "", tokens: this.blocks(children) }]
       case "ul":
       case "ol": {
-        const items = elements(children, "li").map((item) => ({
+        if (!elements(children, "li").length) return this.blocks(children, run)
+        const items = listItems(children).map((item) => ({
           type: "list_item",
-          tokens: this.blocks(item.children, "text"),
+          tokens: this.blocks(item, "text"),
         }))
         const start = tag === "ol" ? Number.parseInt(attributes.start, 10) || 1 : ""
-        return items.length ? [{ type: "list", raw: "", ordered: tag === "ol", start, items }] : []
+        return [{ type: "list", raw: "", ordered: tag === "ol", start, items }]
       }
       case "table":
         return this.table(children)
@@ -192,12 +210,8 @@ class Converter {
   }
 
   private table(children: Child[]): Token[] {
-    const groups = [
-      children,
-      ...elements(children, "thead", "tbody", "tfoot").map((e) => e.children),
-    ]
-    const rows = groups
-      .flatMap((group) => elements(group, "tr"))
+    const rows = elements(children, "tr", "thead", "tbody", "tfoot")
+      .flatMap((part) => (part.tag === "tr" ? [part] : elements(part.children, "tr")))
       .map((row) =>
         elements(row.children, "th", "td").map((cell) => ({
           tokens: tidy(this.inline(cell.children)),
@@ -261,7 +275,7 @@ class Converter {
         result.push(...this.inlineElement(child, inLink))
       } else if (isBlockToken(child)) {
         const tokens = this.blocks([child]).flatMap(flatten)
-        result.push(...lineBreak(result), ...tokens)
+        result.push(...lineBreak(result), ...(inLink ? withoutLinks(tokens) : tokens))
       } else {
         result.push(...this.inlineToken(child, inLink))
       }
@@ -283,7 +297,11 @@ class Converter {
       case "video":
         return attributes.src ? this.link(attributes.src, [text("Play video")], inLink) : []
       case "a":
-        return this.link(attributes.href, this.inline(children, true), inLink)
+        return this.link(
+          attributes.href,
+          this.inline(children, inLink || !!attributes.href),
+          inLink
+        )
       case "b":
       case "strong":
         return nested("strong")
@@ -311,7 +329,7 @@ class Converter {
   private inlineToken(token: Token, inLink: boolean): Token[] {
     switch (token.type) {
       case "image":
-        return this.image(token.href, token.text, inLink)
+        return this.image(token.href, decode(token.text), inLink)
       case "link":
         return this.link(token.href, this.inline(tree(token.tokens ?? []), true), inLink)
       case "strong":
@@ -319,7 +337,14 @@ class Converter {
       case "del":
         return [this.container(token.type, this.inline(tree(token.tokens ?? []), inLink))]
       case "text":
-        return [{ ...token, raw: this.source.breaks ? token.raw : token.raw.replace(/\n/g, " ") }]
+        return [
+          {
+            ...token,
+            raw: this.source.breaks ? token.raw : token.raw.replace(/\n/g, " "),
+            // Set after ``<code>`` or ``<kbd>``, although references still count there.
+            escaped: false,
+          },
+        ]
       default:
         return [token]
     }
@@ -363,7 +388,36 @@ function flatten(token: Token): Token[] {
       ...item.tokens.flatMap(flatten),
       { type: "br", raw: "\n" },
     ])
+  if (token.type === "blockquote")
+    return (token.tokens ?? []).flatMap((child) => [...flatten(child), { type: "br", raw: "\n" }])
+  if (token.type === "table")
+    return [token.header, ...token.rows].flatMap((row: Tokens.TableCell[]) => [
+      ...row.flatMap(({ tokens }, index) => (index ? [text(" · "), ...tokens] : tokens)),
+      { type: "br", raw: "\n" },
+    ])
   return ("tokens" in token && token.tokens) || []
+}
+
+/** A link can't contain others. */
+function withoutLinks(tokens: Token[]): Token[] {
+  return tokens.flatMap((token) => {
+    if (!("tokens" in token) || !token.tokens) return [token]
+    const children = withoutLinks(token.tokens)
+    return token.type === "link" ? children : [{ ...token, tokens: children }]
+  })
+}
+
+/** The content of each list item. What is between two items belongs to the first. */
+function listItems(children: Child[]) {
+  const items: Child[][] = []
+  for (const child of children) {
+    if (isElement(child) && child.tag === "li") items.push([...child.children])
+    else if (typeof child !== "string" || child.trim()) {
+      if (items.length) items[items.length - 1].push(child)
+      else items.push([child])
+    }
+  }
+  return items
 }
 
 /** Names the kind of a GitHub alert, such as ``> [!NOTE]``. */

@@ -1,5 +1,5 @@
-import { useMemo, type ReactNode } from "react"
-import { Platform, Text, View, type TextStyle } from "react-native"
+import { isValidElement, useMemo, type ReactNode } from "react"
+import { Platform, StyleSheet, Text, View, type TextStyle, type ViewStyle } from "react-native"
 import { Renderer } from "react-native-marked"
 import Parser from "react-native-marked/dist/module/lib/Parser"
 import getStyles from "react-native-marked/dist/module/theme/styles"
@@ -36,6 +36,25 @@ class NotesRenderer extends Renderer {
     ) : (
       this.text(children)
     )
+  }
+  table(
+    header: ReactNode[][],
+    rows: ReactNode[][][],
+    table?: ViewStyle,
+    row?: ViewStyle,
+    cell?: ViewStyle
+  ) {
+    const wrap = (cells: ReactNode[][]) => cells.map((parts) => this.oneText(parts))
+    return super.table(wrap(header), rows.map(wrap), table, row, cell)
+  }
+  /** Separate texts would each start a new line. */
+  private oneText(parts: ReactNode[]) {
+    if (parts.length < 2) return parts
+    const [first] = parts
+    const style = isValidElement<{ style?: TextStyle }>(first)
+      ? StyleSheet.flatten(first.props.style)
+      : undefined
+    return [this.text(parts, { textAlign: style?.textAlign })]
   }
 }
 

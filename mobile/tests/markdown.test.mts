@@ -131,6 +131,53 @@ test("shows task lists and alerts", () => {
   assert.equal(render("> [!WARNING]\n> Back up first."), "> *Warning*⏎Back up first.")
 })
 
+test("a named place in the text doesn't change what follows", () => {
+  const rest = "\n\n## Usage\n\n- one\n- [two](b.md)\n\n|a|b|\n|-|-|\n|1|2|"
+  const expected = `## Usage\n- one\n- [two](${base}b.md)\na|b\n1|2`
+  assert.equal(render('<a name="usage"/>' + rest), expected)
+  assert.equal(render('<a id="usage">' + rest), expected)
+  assert.equal(render('<a name="x"/>see [docs](d.md)'), `see [docs](${base}d.md)`)
+})
+
+test("keeps the text after the name of a tag", () => {
+  assert.equal(
+    render("- Support <canvas> and <audio> elements\n- next"),
+    "- Support and elements\n- next"
+  )
+  assert.equal(render("The <title> tag in *head*"), "The tag in _head_")
+  assert.equal(render("a <svg><title>no</title></svg> b"), "a b")
+  assert.equal(render("a <script>alert(1)"), "a")
+})
+
+test("shows character references as characters", () => {
+  assert.equal(render("Use <code>&lt;Foo&gt; &amp; bar</code>"), "Use `<Foo> & bar`")
+  assert.equal(render("<kbd>&uarr;</kbd> `&uarr;`"), "`↑` `&uarr;`")
+  assert.equal(render("![a &amp; b](x.png)"), `[a & b](${base}x.png)`)
+  assert.equal(render("<kbd>&amp;lt;</kbd>"), "`&lt;`")
+})
+
+test("a link around blocks stays one link", () => {
+  assert.equal(
+    render('<a href="https://x.dev">\n\n**![logo](a.png)** [more](b.md)\n\n</a>'),
+    "[*logo* more](https://x.dev/)"
+  )
+})
+
+test("keeps rows in order and all content of HTML lists", () => {
+  assert.equal(
+    render("<table><thead><tr><th>H</th></tr></thead><tr><td>1</td></tr></table>"),
+    "H\n1"
+  )
+  assert.equal(render("<ul><li>a</li><ul><li>b</li></ul></ul>"), "- a/- b")
+  assert.equal(render("<ul>\n\n- a\n- b\n\n</ul>"), "- a\n- b")
+})
+
+test("keeps blocks inside table cells as lines", () => {
+  const cell = (content: string) => render(`<table><tr><td>\n\n${content}\n\n</td></tr></table>`)
+  assert.equal(cell("> one\n>\n> two"), "one⏎two")
+  assert.equal(cell("|a|b|\n|-|-|\n|1|2|"), "a · b⏎1 · 2")
+})
+
 test("copes with unclosed and stray tags", () => {
   assert.equal(render("<div><b>open\n\ntext"), "open\ntext")
   assert.equal(render("</div>\n\ntext</b> more"), "text more")
