@@ -91,8 +91,7 @@ export function useScrollEdges() {
     viewport: new Animated.Value(Dimensions.get("window").height),
     content: new Animated.Value(0),
   }))
-  const [listProps] = useState(() => ({
-    CellRendererComponent: EdgeCell,
+  const [scrollProps] = useState(() => ({
     scrollEventThrottle: 16,
     onScroll: Animated.event([{ nativeEvent: { contentOffset: { y: values.scroll } } }], {
       useNativeDriver: true,
@@ -101,7 +100,7 @@ export function useScrollEdges() {
     onContentSizeChange: (_width: number, height: number) => values.content.setValue(height),
   }))
   const edges = useMemo(() => ({ ...values, reduced }), [values, reduced])
-  return { edges, listProps }
+  return { edges, scrollProps, listProps: { ...scrollProps, CellRendererComponent: EdgeCell } }
 }
 
 /**
@@ -137,6 +136,25 @@ export function ScrollEdges({
         <Blend style={{ bottom: -1 }} direction="to top" color={surrounding} />
       </View>
     </EdgeContext>
+  )
+}
+
+/** A scroll view with the soft edges of a list. */
+export function SoftScrollView({
+  color,
+  surrounding,
+  ...props
+}: {
+  color: string
+  surrounding: string
+  contentContainerStyle?: StyleProp<ViewStyle>
+  children: ReactNode
+}) {
+  const { edges, scrollProps } = useScrollEdges()
+  return (
+    <ScrollEdges edges={edges} color={color} surrounding={surrounding}>
+      <Animated.ScrollView style={{ backgroundColor: color }} {...scrollProps} {...props} />
+    </ScrollEdges>
   )
 }
 

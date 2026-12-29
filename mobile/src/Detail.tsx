@@ -20,7 +20,7 @@ import { Actions, useAction } from "./Actions"
 import { readLater } from "./deferred"
 import { useDisplay } from "./DisplayProvider"
 import { openingTab } from "./display"
-import { FadeIn } from "./motion"
+import { FadeIn, SoftScrollView } from "./motion"
 import { Notes } from "./Notes"
 import { UndoBar, useUndo } from "./undo"
 import {
@@ -58,7 +58,7 @@ export function Detail({ api, entry, scope, close }: Props) {
   const combined = scope.view === "inbox" && entry.older_count > 0
   const [tab, setTab] = useState<Tab>(() => openingTab(settings.openOn, combined))
   return (
-    <Screen close={back} background={c.card}>
+    <Screen close={back} background={c.bg}>
       <View style={styles.page}>
         <View style={styles.bar}>
           <IconButton icon={ArrowLeft} label="Back to list" onPress={back} />
@@ -77,23 +77,30 @@ export function Detail({ api, entry, scope, close }: Props) {
             />
           )}
         </View>
-        {detail.isPending && <ActivityIndicator style={styles.centered} color={c.accent} />}
-        {detail.error && (
-          <View style={{ padding: 18 }}>
-            <Failure error={detail.error} retry={() => detail.refetch()} />
-          </View>
+        {!release && (
+          <SoftScrollView
+            color={c.card}
+            surrounding={c.bg}
+            contentContainerStyle={{ flexGrow: 1, padding: 18 }}
+          >
+            {detail.isPending && <ActivityIndicator style={styles.centered} color={c.accent} />}
+            {detail.error && <Failure error={detail.error} retry={() => detail.refetch()} />}
+          </SoftScrollView>
         )}
         {release && (
           <>
             <View style={{ flex: 1 }}>
-              <ScrollView
+              <SoftScrollView
                 key={id + tab}
+                color={c.card}
+                surrounding={c.bg}
                 contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 12, gap: 16 }}
               >
+                {detail.error && <Failure error={detail.error} retry={() => detail.refetch()} />}
                 <Header release={release} versions={() => setSheet("versions")} />
                 <Tabs tab={tab} setTab={setTab} combined={combined} />
                 <Content api={api} release={release} tab={tab} search={scope.search} />
-              </ScrollView>
+              </SoftScrollView>
               <UndoBar />
             </View>
             <Footer
@@ -413,19 +420,8 @@ function Footer({
   busy: boolean
   toggle: () => void
 }) {
-  const c = useColors()
   return (
-    <View
-      style={[
-        styles.bar,
-        {
-          paddingHorizontal: 18,
-          borderTopWidth: 1,
-          borderColor: c.border,
-          paddingVertical: 10,
-        },
-      ]}
-    >
+    <View style={[styles.bar, { paddingHorizontal: 18, paddingVertical: 10 }]}>
       <Button
         style={{ flex: 1 }}
         icon={release.read_at ? CircleDot : CheckCheck}
