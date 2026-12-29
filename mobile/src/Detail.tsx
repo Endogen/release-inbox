@@ -14,7 +14,7 @@ import {
 } from "lucide-react-native"
 import { summaryReleaseIds } from "../../frontend/src/features/summaries/selection"
 import { formatFileSize } from "../../frontend/src/lib/file-size"
-import { isSnoozed } from "./client"
+import { hasStatus, isSnoozed } from "./client"
 import type { Api, ReleaseAsset, ReleaseDetail, ReleaseListItem, Scope } from "./client"
 import { Actions, useAction } from "./Actions"
 import { readLater } from "./deferred"
@@ -255,6 +255,8 @@ function Content({
     enabled: tab === "README",
   })
   const active = { Files: files, README: readme, "What’s new": changes, Notes: null }[tab]
+  if (tab === "README" && hasStatus(readme.error, 404))
+    return <Text style={{ color: c.muted }}>This repository doesn’t have a README.</Text>
   if (active && !active.isSuccess)
     return active.isPending ? (
       <ActivityIndicator color={c.accent} />

@@ -1,6 +1,6 @@
 import { useEffect } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { BackHandler, ScrollView, Text, View } from "react-native"
+import { Alert, BackHandler, ScrollView, Text, View } from "react-native"
 import { Bell, BellOff, EyeOff, LogOut, TriangleAlert, X } from "lucide-react-native"
 import type { Api, Preferences } from "./client"
 import { UpdateSettingsGroup } from "./AppUpdates"
@@ -39,6 +39,7 @@ export function Settings({
       cache.setQueryData(["preferences"], data)
       void cache.invalidateQueries({ queryKey: ["releases"] })
     },
+    onError: (error) => Alert.alert("Couldn’t save settings", error.message),
   })
   const logout = useMutation({
     mutationFn: async () => {
@@ -47,8 +48,8 @@ export function Settings({
       await signOut(api)
     },
     onSuccess: exit,
+    onError: (error) => Alert.alert("Couldn’t sign out", error.message),
   })
-  const error = prefs.error || save.error || logout.error
   return (
     <View style={styles.page}>
       <View style={[styles.bar, { paddingLeft: 20 }]}>
@@ -56,7 +57,7 @@ export function Settings({
         <IconButton label="Close settings" icon={X} onPress={close} />
       </View>
       <ScrollView contentContainerStyle={{ padding: 18, gap: 16 }}>
-        {error && <Failure error={error} />}
+        {prefs.error && <Failure error={prefs.error} retry={() => prefs.refetch()} />}
         {prefs.data && (
           <PreferencesForm value={prefs.data} update={save.mutate} busy={save.isPending} />
         )}
