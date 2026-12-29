@@ -41,6 +41,7 @@ import { useDisplay } from "./DisplayProvider"
 import { SwipeRow } from "./SwipeRow"
 import { FadeIn, ScrollEdges, useScrollEdges } from "./motion"
 import { UndoBar, usePendingRepositories } from "./undo"
+import { refreshFeedback } from "./haptics"
 
 function Row({
   item,
@@ -135,7 +136,11 @@ function useSync(api: Api) {
     reportSyncError(status.error, status.data?.last_error)
     void cache.invalidateQueries({ queryKey: ["releases"] })
   }, [cache, polling, status.data, status.error, status.isFetching])
-  return { refresh: () => sync.mutate(), busy: polling || sync.isPending }
+  const refresh = () => {
+    refreshFeedback()
+    sync.mutate()
+  }
+  return { refresh, busy: polling || sync.isPending }
 }
 
 function Entries({
@@ -180,7 +185,14 @@ function Entries({
               paddingVertical: settings.compactList ? 8 : 0,
             }}
             refreshControl={
-              <RefreshControl refreshing={refreshing} tintColor={c.accent} onRefresh={refresh} />
+              <RefreshControl
+                refreshing={refreshing}
+                tintColor={c.accent}
+                onRefresh={() => {
+                  refreshFeedback()
+                  void refresh()
+                }}
+              />
             }
             renderItem={({ item }) => (
               <SwipeRow scope={scope} item={item}>

@@ -7,8 +7,8 @@ Use its origin, such as `https://releases.example.org`, and your Releases userna
 ## Using the app
 
 - Switch between Inbox, Snoozed, Read and Hidden. Search applies across views. Pull down to
-  reload from the server or tap the sync icon to request a GitHub poll. Tap the active tab
-  again to scroll to the top.
+  reload from the server or tap the sync icon to request a GitHub poll. Both confirm with a
+  short vibration. Tap the active tab again to scroll to the top.
 - In Inbox and Snoozed, swipe left to mark an entry and its older matches as read. Swipe
   right to review an unsubscribe confirmation. Completed actions slide the entry off that
   edge and close the gap. A short swipe, cancellation or failed request restores the entry.
