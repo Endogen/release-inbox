@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { BackHandler, ScrollView, Text, View } from "react-native"
 import { Bell, BellOff, EyeOff, LogOut, TriangleAlert, X } from "lucide-react-native"
 import type { Api, Preferences } from "./client"
+import { UpdateSettingsGroup } from "./AppUpdates"
 import { DisplaySettings, Toggle } from "./DisplaySettings"
 import { signOut } from "./session"
 import { Channels } from "./Channels"
@@ -61,6 +62,7 @@ export function Settings({
         )}
         <Channels api={api} />
         <DisplaySettings />
+        <UpdateSettingsGroup />
         <Text style={[styles.label, { color: c.muted }]}>Account</Text>
         <Group>
           <View style={{ padding: 16, gap: 4 }}>

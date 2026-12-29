@@ -41,6 +41,7 @@ import { useDisplay } from "./DisplayProvider"
 import { SwipeRow } from "./SwipeRow"
 import { FadeIn, ScrollEdges, useScrollEdges } from "./motion"
 import { UndoBar, usePendingRepositories } from "./undo"
+import { UpdateBar } from "./AppUpdates"
 import { refreshFeedback } from "./haptics"
 
 function Row({
@@ -305,6 +306,7 @@ export function Inbox({ api, username, exit }: { api: Api; username: string; exi
         </View>
         <View style={{ flex: 1 }}>
           <Entries list={list} key={view + ":" + search} scope={{ view, search }} api={api} />
+          <UpdateBar />
           <UndoBar />
         </View>
         <Navigation

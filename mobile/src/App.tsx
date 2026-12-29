@@ -18,6 +18,7 @@ import { DisplayProvider, useDarkMode } from "./DisplayProvider"
 import { rememberLogin, savedServer } from "./session"
 import { Inbox } from "./Inbox"
 import { UndoProvider } from "./undo"
+import { UpdateProvider } from "./AppUpdates"
 
 type Session = { api: Api; username: string }
 
@@ -65,7 +66,9 @@ function Connected({ session, exit }: { session: Session; exit: () => void }) {
   return (
     <QueryClientProvider client={client}>
       <UndoProvider api={session.api}>
-        <Inbox {...session} exit={exit} />
+        <UpdateProvider>
+          <Inbox {...session} exit={exit} />
+        </UpdateProvider>
       </UndoProvider>
     </QueryClientProvider>
   )

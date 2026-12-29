@@ -27,6 +27,8 @@ Use its origin, such as `https://releases.example.org`, and your Releases userna
   with Apple or Google push services.
 - Theme, star counts, row density, date format and the opening tab are saved on this device.
   Choose What’s new to open combined changes when available. Other entries open on Notes.
+- On Android, the app asks GitHub for a newer version when it starts and offers the download.
+  **Settings → App updates** turns this off or checks on demand. The browser downloads the APK.
 
 The app keeps the server address in Expo SecureStore. The native networking stack manages the
 server's session cookie. The app checks for a valid session on launch and never saves the
@@ -70,6 +72,11 @@ For a smaller Android build for ARM64 phones, use
 `npm run build:android -- -PreactNativeArchitectures=arm64-v8a`. Install via
 `adb install -r dist/Releases-android-preview.apk`. This preview uses the generated test
 keystore. Configure your own signing credentials before distributing an Android release.
+
+The update check looks for an `.apk` in this repository's releases. To replace the APK of an
+existing release, increase `versionCode` in `app.json` and name the build in the asset's label:
+`gh release upload v0.8.2 "Releases.apk#Android app for ARM64 (build 5)"`. Installed apps can't
+notice the new build without that label.
 
 For iOS, unzip the archive and drag `Releases.app` onto a booted simulator of the same
 architecture. An iPhone build requires signing. For local device testing, select your Apple
